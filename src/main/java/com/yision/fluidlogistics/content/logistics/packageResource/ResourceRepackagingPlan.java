@@ -1,14 +1,16 @@
 package com.yision.fluidlogistics.content.logistics.packageResource;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+
+import org.jetbrains.annotations.Nullable;
 
 import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.logistics.BigItemStack;
@@ -26,6 +28,7 @@ import com.yision.fluidlogistics.datacomponent.PackageFluidContents;
 import com.yision.fluidlogistics.migration.item.LegacyFluidKeyMigration;
 
 import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -33,6 +36,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 public final class ResourceRepackagingPlan {
 	private final List<Group> groups = new ArrayList<>();
 	private final Contents expected = new Contents();
+	private final List<CraftingEntry> unfinishedCrafts = new ArrayList<>();
 	private PackageOrderWithCrafts context;
 
 	public ResourceRepackagingPlan(int orderId, List<PackageInspection> inspections) {
@@ -79,6 +83,7 @@ public final class ResourceRepackagingPlan {
 
 		List<CraftingEntry> crafts = context == null ? List.of() : context.orderedCrafts();
 		List<InventorySummary> ingredients = new ArrayList<>();
+		Map<PackageOrder, ItemStack> recipeBoxes = new IdentityHashMap<>();
 		int[] remainingCrafts = new int[crafts.size()];
 		for (int index = 0; index < crafts.size(); index++) {
 			CraftingEntry craft = crafts.get(index);
@@ -90,22 +95,35 @@ public final class ResourceRepackagingPlan {
 				if (item.stack.isEmpty()) {
 					continue;
 				}
-				if (PackageResources.findType(item.stack).isPresent()) {
-					throw new IllegalArgumentException("resource ingredients cannot be repacked as crafting items");
+				if (item.count <= 0) {
+					throw new IllegalArgumentException("non-positive crafting ingredient count");
 				}
-				required.add(item.stack.copyWithCount(1));
+				required.add(item);
 			}
 			if (required.getStacks().isEmpty()) {
 				throw new IllegalArgumentException("empty crafting pattern");
 			}
 			ingredients.add(required);
+			if (ResourceCraftingPackage.usesResourceAmounts(craft.pattern())) {
+				ItemStack box = ResourceCraftingPackage.tryCreate(craft.pattern().stacks());
+				if (box.isEmpty()) {
+					continue;
+				}
+				recipeBoxes.put(craft.pattern(), box);
+			}
 			remainingCrafts[index] = craft.count();
 		}
 
 		for (var input : inputs.entrySet()) {
 			InventorySummary available = new InventorySummary();
+			Map<PackageResourceKey, ResourceTotal> totals = new LinkedHashMap<>();
 			for (PackageInspection inspection : input.getValue()) {
 				inspection.ordinaryItems().forEach(available::add);
+				for (PackageResource resource : inspection.resources()) {
+					PackageResourceKey key = PackageResources.keyOf(resource.key()).orElseThrow();
+					totals.merge(key, new ResourceTotal(resource, resource.amount()), (first, second) ->
+						new ResourceTotal(first.resource(), Math.addExact(first.amount(), second.amount())));
+				}
 			}
 			List<BigItemStack> ordered = context == null ? List.of() : context.stacks().stream()
 				.filter(item -> PackageResources.findType(item.stack).isEmpty()
@@ -118,22 +136,46 @@ public final class ResourceRepackagingPlan {
 					.toList();
 			}
 			List<CraftingEntry> groupCrafts = new ArrayList<>();
+			Map<PackageOrder, ItemStack> groupBoxes = new IdentityHashMap<>();
 			for (int index = 0; index < crafts.size(); index++) {
 				int count = remainingCrafts[index];
 				for (BigItemStack ingredient : ingredients.get(index).getStacks()) {
-					count = Math.min(count, available.getCountOf(ingredient.stack) / ingredient.count);
+					PackageResourceKey key = PackageResources.keyOf(ingredient.stack).orElse(null);
+					ResourceTotal resource = totals.get(key);
+					long amount = key == null ? available.getCountOf(ingredient.stack)
+						: resource == null ? 0 : resource.amount();
+					count = (int) Math.min(count, amount / ingredient.count);
 				}
 				if (count == 0) {
 					continue;
 				}
-				groupCrafts.add(new CraftingEntry(crafts.get(index).pattern(), count));
+				PackageOrder pattern = crafts.get(index).pattern();
+				groupCrafts.add(new CraftingEntry(pattern, count));
+				if (recipeBoxes.containsKey(pattern)) {
+					groupBoxes.put(pattern, recipeBoxes.get(pattern));
+				}
 				remainingCrafts[index] -= count;
 				for (BigItemStack item : ingredients.get(index).getStacks()) {
-					available.add(item.stack, -Math.multiplyExact(item.count, count));
+					PackageResourceKey key = PackageResources.keyOf(item.stack).orElse(null);
+					if (key == null) {
+						available.add(item.stack, -Math.multiplyExact(item.count, count));
+					} else {
+						ResourceTotal resource = totals.get(key);
+						long remaining = resource.amount() - (long) item.count * count;
+						totals.put(key, new ResourceTotal(resource.resource(), remaining));
+					}
 				}
 			}
-			groups.add(new Group(orderId, input.getKey(), input.getValue(),
+			if (ordered.isEmpty() && !groupCrafts.isEmpty()) {
+				ordered = groupCrafts.getFirst().pattern().stacks();
+			}
+			groups.add(new Group(orderId, input.getKey(), input.getValue(), totals, groupBoxes,
 				new PackageOrderWithCrafts(new PackageOrder(ordered), groupCrafts)));
+		}
+		for (int index = 0; index < crafts.size(); index++) {
+			if (remainingCrafts[index] > 0) {
+				unfinishedCrafts.add(new CraftingEntry(crafts.get(index).pattern(), remainingCrafts[index]));
+			}
 		}
 	}
 
@@ -142,9 +184,20 @@ public final class ResourceRepackagingPlan {
 	}
 
 	public List<BigItemStack> finish(int orderId, List<BigItemStack> recipes, List<BigItemStack> remainder) {
+		PackageOrderWithCrafts remainderContext = context;
+		if (context != null && !context.orderedCrafts().isEmpty() && !remainder.isEmpty()) {
+			InventorySummary contents = new InventorySummary();
+			for (BigItemStack entry : remainder) {
+				PackageInspection inspection = PackageResources.inspectPackage(entry.stack);
+				inspection.ordinaryItems().forEach(contents::add);
+				inspection.resources().forEach(resource -> contents.add(resource.key(), resource.amount()));
+			}
+			remainderContext = new PackageOrderWithCrafts(new PackageOrder(contents.getStacks()), unfinishedCrafts);
+		}
 		for (int index = 0; index < remainder.size(); index++) {
 			boolean last = index == remainder.size() - 1;
-			PackageItem.setOrder(remainder.get(index).stack, orderId, 0, true, index, last, last ? context : null);
+			PackageItem.setOrder(remainder.get(index).stack, orderId, 0, true, index, last,
+				last ? remainderContext : null);
 		}
 		List<BigItemStack> result = new ArrayList<>(recipes);
 		result.addAll(remainder);
@@ -166,21 +219,18 @@ public final class ResourceRepackagingPlan {
 		private final List<ItemStack> packages = new ArrayList<>();
 		private final List<List<PackageResource>> resourcePackages = new ArrayList<>();
 		private final Set<ItemStack> recipes = Collections.newSetFromMap(new IdentityHashMap<>());
+		private final Map<PackageOrder, ItemStack> recipeBoxes;
 		private int resourceIndex;
 
 		private Group(int orderId, DataComponentPatch metadata, List<PackageInspection> inputs,
+			Map<PackageResourceKey, ResourceTotal> totals, Map<PackageOrder, ItemStack> recipeBoxes,
 			PackageOrderWithCrafts context) {
 			this.metadata = metadata;
-			Map<PackageResourceKey, ResourceTotal> totals = new LinkedHashMap<>();
+			this.recipeBoxes = recipeBoxes;
 			for (PackageInspection input : inputs) {
 				ItemStack box = input.packageStack();
 				box.remove(AllDataComponents.PACKAGE_ORDER_DATA);
 				packages.add(box);
-				for (PackageResource resource : input.resources()) {
-					PackageResourceKey key = PackageResources.keyOf(resource.key()).orElseThrow();
-					totals.merge(key, new ResourceTotal(resource, resource.amount()), (first, second) ->
-						new ResourceTotal(first.resource(), Math.addExact(first.amount(), second.amount())));
-				}
 			}
 			PackageItem.setOrder(packages.getLast(), orderId, 0, true, 0, true, context);
 			List<PackageResource> target = null;
@@ -214,17 +264,42 @@ public final class ResourceRepackagingPlan {
 			return packages;
 		}
 
-		public ItemStack decorate(ItemStack box, boolean recipe) {
-			box.applyComponents(metadata);
-			if (recipe) {
-				recipes.add(box);
-			} else if (resourceIndex < resourcePackages.size()) {
-				Map<PackageResourceType, List<PackageResource>> byType = new LinkedHashMap<>();
-				for (PackageResource resource : resourcePackages.get(resourceIndex++)) {
-					PackageResourceType type = PackageResources.get(resource.typeId()).orElseThrow();
-					byType.computeIfAbsent(type, ignored -> new ArrayList<>()).add(resource);
+		public boolean hasResourceRecipes() {
+			return !recipeBoxes.isEmpty();
+		}
+
+		@Nullable
+		public BigItemStack createResourceRecipe(CraftingEntry craft, InventorySummary summary, RandomSource random) {
+			ItemStack recipeBox = recipeBoxes.get(craft.pattern());
+			if (recipeBox == null) {
+				return null;
+			}
+			for (BigItemStack item : craft.pattern().stacks()) {
+				if (!item.stack.isEmpty() && PackageResources.findType(item.stack).isEmpty()) {
+					summary.add(item.stack, -Math.multiplyExact(item.count, craft.count()));
 				}
-				byType.forEach((type, resources) -> type.setPackageResources(box, List.copyOf(resources)));
+			}
+			ItemStack box = recipeBox.copy();
+			int orderId;
+			do {
+				orderId = random.nextInt();
+			} while (orderId == -1);
+			PackageItem.setOrder(box, orderId, 0, true, 0, true,
+				PackageOrderWithCrafts.singleRecipe(craft.pattern().stacks()));
+			return new BigItemStack(box, craft.count());
+		}
+
+		public void decorateRecipes(List<BigItemStack> output) {
+			for (BigItemStack entry : output) {
+				entry.stack.applyComponents(metadata);
+				recipes.add(entry.stack);
+			}
+		}
+
+		public ItemStack packRemainingResources(ItemStack box) {
+			box.applyComponents(metadata);
+			if (resourceIndex < resourcePackages.size()) {
+				ResourceCraftingPackage.writeResources(box, resourcePackages.get(resourceIndex++));
 			}
 			return box;
 		}
@@ -232,7 +307,7 @@ public final class ResourceRepackagingPlan {
 		public void appendRemaining(List<BigItemStack> output) {
 			while (resourceIndex < resourcePackages.size()) {
 				ItemStack box = PackageItem.containing(new ItemStackHandler(PackageItem.SLOTS));
-				output.add(new BigItemStack(decorate(box, false), 1));
+				output.add(new BigItemStack(packRemainingResources(box), 1));
 			}
 		}
 

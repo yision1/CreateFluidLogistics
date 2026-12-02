@@ -20,10 +20,16 @@ import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.logistics.box.PackageItem;
+import com.simibubi.create.content.logistics.packager.InventorySummary;
 import com.simibubi.create.content.logistics.packager.repackager.PackageRepackageHelper;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts.CraftingEntry;
 import com.yision.fluidlogistics.api.packager.PackageInspection;
 import com.yision.fluidlogistics.api.packager.PackageResources;
+import com.yision.fluidlogistics.content.logistics.packageResource.ResourceCraftingPackage;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourceRepackagingPlan;
 
 import net.minecraft.util.RandomSource;
@@ -53,6 +59,22 @@ public abstract class PackageRepackageHelperMixin {
 		fluidlogistics$rejectedOrders.clear();
 	}
 
+	@Inject(method = "isFragmented", at = @At("HEAD"), cancellable = true)
+	private void fluidlogistics$passThroughCompletedRecipe(ItemStack box, CallbackInfoReturnable<Boolean> cir) {
+		var data = box.get(AllDataComponents.PACKAGE_ORDER_DATA);
+		if (!PackageResources.isBootstrapped() || data == null || data.linkIndex() != 0 || !data.isFinalLink()
+			|| data.fragmentIndex() != 0 || !data.isFinal()) {
+			return;
+		}
+		PackageOrderWithCrafts context = data.orderContext();
+		if (context != null && context.isEmpty() && context.orderedCrafts().size() == 1) {
+			CraftingEntry craft = context.orderedCrafts().getFirst();
+			if (craft.count() == 1 && ResourceCraftingPackage.usesResourceAmounts(craft.pattern())) {
+				cir.setReturnValue(false);
+			}
+		}
+	}
+
 	@Inject(method = "addPackageFragment", at = @At("RETURN"), cancellable = true)
 	private void fluidlogistics$prepareOrder(ItemStack box, CallbackInfoReturnable<Integer> cir) {
 		int orderId = cir.getReturnValueI();
@@ -65,7 +87,7 @@ public abstract class PackageRepackageHelperMixin {
 		}
 		try {
 			if (collectedPackages.get(orderId).stream().map(PackageResources::inspectPackage)
-				.anyMatch(PackageInspection::hasResources)) {
+				.anyMatch(PackageRepackageHelperMixin::fluidlogistics$requiresResourceRepack)) {
 				fluidlogistics$preparedOrders.put(orderId, repack(orderId, RandomSource.create()));
 			}
 		} catch (RuntimeException exception) {
@@ -89,7 +111,7 @@ public abstract class PackageRepackageHelperMixin {
 		}
 		List<ItemStack> packages = collectedPackages.get(orderId);
 		List<PackageInspection> inspections = packages.stream().map(PackageResources::inspectPackage).toList();
-		if (inspections.stream().noneMatch(PackageInspection::hasResources)) {
+		if (inspections.stream().noneMatch(PackageRepackageHelperMixin::fluidlogistics$requiresResourceRepack)) {
 			return original.call(orderId, random);
 		}
 		ResourceRepackagingPlan plan = new ResourceRepackagingPlan(orderId, inspections);
@@ -109,18 +131,44 @@ public abstract class PackageRepackageHelperMixin {
 		}
 	}
 
-	@WrapOperation(method = "repack", at = @At(value = "INVOKE",
-		target = "Lcom/simibubi/create/content/logistics/box/PackageItem;containing(Lnet/neoforged/neoforge/items/ItemStackHandler;)Lnet/minecraft/world/item/ItemStack;"))
-	private ItemStack fluidlogistics$packResources(ItemStackHandler contents, Operation<ItemStack> original) {
-		ItemStack box = original.call(contents);
-		return fluidlogistics$group == null ? box : fluidlogistics$group.decorate(box, false);
+	@Unique
+	private static boolean fluidlogistics$requiresResourceRepack(PackageInspection inspection) {
+		PackageOrderWithCrafts context = PackageItem.getOrderContext(inspection.packageStack());
+		return inspection.hasResources() || context != null && context.orderedCrafts().stream()
+			.anyMatch(craft -> ResourceCraftingPackage.usesResourceAmounts(craft.pattern()));
 	}
 
-	@WrapOperation(method = "repackBasedOnRecipes", at = @At(value = "INVOKE",
-		target = "Lcom/simibubi/create/content/logistics/box/PackageItem;containing(Lnet/neoforged/neoforge/items/ItemStackHandler;)Lnet/minecraft/world/item/ItemStack;"))
-	private ItemStack fluidlogistics$preserveRecipeMetadata(ItemStackHandler contents, Operation<ItemStack> original) {
+	@WrapMethod(method = "repackBasedOnRecipes")
+	private List<BigItemStack> fluidlogistics$repackResourceRecipes(InventorySummary summary,
+		PackageOrderWithCrafts order, String address, RandomSource random, Operation<List<BigItemStack>> original) {
+		var group = fluidlogistics$group;
+		List<BigItemStack> output;
+		if (group == null || !group.hasResourceRecipes()) {
+			output = original.call(summary, order, address, random);
+		} else {
+			output = new ArrayList<>();
+			for (CraftingEntry craft : order.orderedCrafts()) {
+				BigItemStack resourceRecipe = group.createResourceRecipe(craft, summary, random);
+				if (resourceRecipe != null) {
+					output.add(resourceRecipe);
+				} else {
+					var single = new PackageOrderWithCrafts(order.orderedStacks(), List.of(craft));
+					output.addAll(original.call(summary, single, address, random));
+				}
+			}
+		}
+		if (group != null) {
+			group.decorateRecipes(output);
+		}
+		return output;
+	}
+
+	@WrapOperation(method = "repack", at = @At(value = "INVOKE",
+		target = "Lcom/simibubi/create/content/logistics/box/PackageItem;containing("
+			+ "Lnet/neoforged/neoforge/items/ItemStackHandler;)Lnet/minecraft/world/item/ItemStack;"))
+	private ItemStack fluidlogistics$packResources(ItemStackHandler contents, Operation<ItemStack> original) {
 		ItemStack box = original.call(contents);
-		return fluidlogistics$group == null ? box : fluidlogistics$group.decorate(box, true);
+		return fluidlogistics$group == null ? box : fluidlogistics$group.packRemainingResources(box);
 	}
 
 	@Inject(method = "repack", slice = @Slice(from = @At(value = "NEW",

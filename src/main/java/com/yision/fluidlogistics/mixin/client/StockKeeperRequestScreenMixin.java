@@ -1,13 +1,18 @@
 package com.yision.fluidlogistics.mixin.client;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.ToIntFunction;
 
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -17,8 +22,12 @@ import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.content.logistics.BigItemStack;
+import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelScreen;
 import com.simibubi.create.content.logistics.packager.InventorySummary;
 import com.simibubi.create.content.logistics.stockTicker.CraftableBigItemStack;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrder;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts.CraftingEntry;
 import com.simibubi.create.content.logistics.stockTicker.StockKeeperRequestMenu;
 import com.simibubi.create.content.logistics.stockTicker.StockKeeperRequestScreen;
 import com.simibubi.create.content.logistics.stockTicker.StockTickerBlockEntity;
@@ -30,6 +39,7 @@ import com.yision.fluidlogistics.api.packager.PackageResourceCraftingData;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.api.packager.client.StockKeeperAmountRenderer;
+import com.yision.fluidlogistics.content.logistics.packageResource.ResourceCraftingPackage;
 import com.yision.fluidlogistics.content.logistics.packageResource.client.PackageResourceClientRegistry;
 import com.yision.fluidlogistics.content.processing.snowGolemFreezer.SnowGolemFreezerRenderer;
 import com.yision.fluidlogistics.content.processing.snowGolemFreezer.SnowGolemFreezerBlockEntity;
@@ -49,6 +59,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -90,6 +101,10 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 	private void drawItemCount(GuiGraphics graphics, int count, int customCount) {
 	}
 
+	@Shadow(remap = false)
+	private void updateCraftableAmounts() {
+	}
+
 	@Unique
 	private StockKeeperAmountRenderer fluidlogistics$customAmountRenderer;
 
@@ -97,11 +112,11 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		super(menu, inventory, title);
 	}
 
-	@WrapOperation(method = "renderBg", at = @At(value = "INVOKE", target = "Lnet/createmod/catnip/render/CachedBuffers;partial("
-		+
-		"Ldev/engine_room/flywheel/lib/model/baked/PartialModel;" +
-		"Lnet/minecraft/world/level/block/state/BlockState;)" +
-		"Lnet/createmod/catnip/render/SuperByteBuffer;", remap = false), remap = false)
+	@WrapOperation(method = "renderBg", at = @At(value = "INVOKE",
+		target = "Lnet/createmod/catnip/render/CachedBuffers;partial("
+			+ "Ldev/engine_room/flywheel/lib/model/baked/PartialModel;"
+			+ "Lnet/minecraft/world/level/block/state/BlockState;)"
+			+ "Lnet/createmod/catnip/render/SuperByteBuffer;", remap = false), remap = false)
 	private SuperByteBuffer fluidlogistics$useCoolerCageInWarehouse(PartialModel model, BlockState state,
 		Operation<SuperByteBuffer> original) {
 		if (com.yision.fluidlogistics.registry.AllBlocks.SNOW_GOLEM_FREEZER.has(state))
@@ -109,13 +124,13 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		return original.call(model, state);
 	}
 
-	@WrapOperation(method = "renderBg", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/processing/burner/BlazeBurnerRenderer;renderShared("
-		+
-		"Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/PoseStack;" +
-		"Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/level/Level;" +
-		"Lnet/minecraft/world/level/block/state/BlockState;" +
-		"Lcom/simibubi/create/content/processing/burner/BlazeBurnerBlock$HeatLevel;FFZZ" +
-		"Ldev/engine_room/flywheel/lib/model/baked/PartialModel;I)V", remap = false), remap = false)
+	@WrapOperation(method = "renderBg", at = @At(value = "INVOKE",
+		target = "Lcom/simibubi/create/content/processing/burner/BlazeBurnerRenderer;renderShared("
+			+ "Lcom/mojang/blaze3d/vertex/PoseStack;Lcom/mojang/blaze3d/vertex/PoseStack;"
+			+ "Lnet/minecraft/client/renderer/MultiBufferSource;Lnet/minecraft/world/level/Level;"
+			+ "Lnet/minecraft/world/level/block/state/BlockState;"
+			+ "Lcom/simibubi/create/content/processing/burner/BlazeBurnerBlock$HeatLevel;FFZZ"
+			+ "Ldev/engine_room/flywheel/lib/model/baked/PartialModel;I)V", remap = false), remap = false)
 	private void fluidlogistics$renderCoolerInWarehouse(PoseStack poseStack, PoseStack modelTransform,
 		MultiBufferSource bufferSource, Level level, BlockState state, HeatLevel heatLevel, float animation,
 		float horizontalAngle, boolean canDrawFlame, boolean drawGoggles, PartialModel drawHat, int hashCode,
@@ -136,9 +151,9 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		fluidlogistics$customAmountRenderer = PackageResourceClientRegistry.stockKeeperRendererFor(entry.stack);
 	}
 
-	@WrapOperation(method = "renderItemEntry", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/logistics/stockTicker/StockKeeperRequestScreen;"
-		+
-		"drawItemCount(Lnet/minecraft/client/gui/GuiGraphics;II)V", remap = false), remap = false)
+	@WrapOperation(method = "renderItemEntry", at = @At(value = "INVOKE",
+		target = "Lcom/simibubi/create/content/logistics/stockTicker/StockKeeperRequestScreen;"
+			+ "drawItemCount(Lnet/minecraft/client/gui/GuiGraphics;II)V", remap = false), remap = false)
 	private void fluidlogistics$redirectDrawItemCount(StockKeeperRequestScreen instance,
 		GuiGraphics graphics, int count, int customCount, Operation<Void> original) {
 		if (fluidlogistics$customAmountRenderer != null) {
@@ -147,9 +162,10 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		original.call(instance, graphics, count, customCount);
 	}
 
-	@WrapOperation(method = "renderItemEntry", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;renderItemDecorations("
-		+
-		"Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V", remap = true), remap = false)
+	@WrapOperation(method = "renderItemEntry", at = @At(value = "INVOKE",
+		target = "Lnet/minecraft/client/gui/GuiGraphics;renderItemDecorations("
+			+ "Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V",
+		remap = true), remap = false)
 	private void fluidlogistics$redirectRenderItemDecorations(GuiGraphics graphics, Font font, ItemStack stack, int x,
 		int y, String text, Operation<Void> original, @Local(ordinal = 0) int customCount) {
 		if (fluidlogistics$customAmountRenderer != null && customCount > 0) {
@@ -236,14 +252,15 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 			return;
 		}
 
-		CraftableBigItemStack cbis = recipesToOrder.get(hoveredSlot.getSecond());
-		if (!fluidlogistics$isCustomResourceCraftable(cbis)) {
+		int recipeIndex = hoveredSlot.getSecond();
+		CraftableBigItemStack cbis = recipesToOrder.get(recipeIndex);
+		if (button == 1 && cbis.count == 0 && PackageResourceCrafting.has(cbis)) {
+			recipesToOrder.remove(recipeIndex);
+			updateCraftableAmounts();
+			cir.setReturnValue(true);
 			return;
 		}
-
-		if (button == 1 && cbis.count == 0) {
-			recipesToOrder.remove(cbis);
-			cir.setReturnValue(true);
+		if (!fluidlogistics$isCustomResourceCraftable(cbis)) {
 			return;
 		}
 
@@ -298,13 +315,89 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 
 	@Inject(method = "updateCraftableAmounts", at = @At("HEAD"), cancellable = true, remap = false)
 	private void fluidlogistics$handleCustomRecipeAmountUpdates(CallbackInfo ci) {
-		for (CraftableBigItemStack cbis : recipesToOrder) {
-			if (PackageResourceCrafting.has(cbis)) {
-				fluidlogistics$updateCraftableAmountsWithCustomEntries();
-				ci.cancel();
-				return;
+		if (recipesToOrder.stream().anyMatch(PackageResourceCrafting::has)) {
+			fluidlogistics$updateCraftableAmountsWithCustomEntries();
+			ci.cancel();
+		}
+	}
+
+	@ModifyArg(method = "sendIt", at = @At(value = "INVOKE",
+		target = "Lcom/simibubi/create/content/logistics/stockTicker/PackageOrderRequestPacket;<init>("
+			+ "Lnet/minecraft/core/BlockPos;Lcom/simibubi/create/content/logistics/stockTicker/PackageOrderWithCrafts;"
+			+ "Ljava/lang/String;Z)V"), index = 1, remap = false)
+	private PackageOrderWithCrafts fluidlogistics$addResourceCrafts(PackageOrderWithCrafts order) {
+		if (recipesToOrder.stream().noneMatch(PackageResourceCrafting::has)) {
+			return order;
+		}
+
+		InventorySummary available = new InventorySummary();
+		available.addAllBigItemStacks(order.stacks());
+		Map<CraftableBigItemStack, CraftingEntry> resourceCrafts = new IdentityHashMap<>();
+		for (CraftableBigItemStack entry : recipesToOrder) {
+			PackageResourceCraftingData data = PackageResourceCrafting.get(entry).orElse(null);
+			if (data == null) {
+				continue;
+			}
+			List<BigItemStack> requirements = data.requirements();
+			int count = entry.count / data.outputCount();
+			if (count > 0 && ResourceCraftingPackage.tryCreate(requirements).isEmpty()) {
+				return order;
+			}
+			resourceCrafts.put(entry, fluidlogistics$takeCrafts(available, requirements, count));
+		}
+
+		List<CraftingEntry> crafts = new ArrayList<>();
+		for (CraftableBigItemStack entry : recipesToOrder) {
+			if (resourceCrafts.containsKey(entry)) {
+				CraftingEntry craft = resourceCrafts.get(entry);
+				if (craft != null) {
+					crafts.add(craft);
+				}
+			} else if (entry.recipe instanceof CraftingRecipe recipe) {
+				int remaining = entry.count / entry.getOutputCount(blockEntity.getLevel());
+				long ingredientSlots = recipe.getIngredients().stream()
+					.filter(ingredient -> !ingredient.isEmpty())
+					.count();
+				while (remaining > 0) {
+					List<BigItemStack> inputs = order.stacks().stream()
+						.map(item -> new BigItemStack(item.stack, available.getCountOf(item.stack)))
+						.toList();
+					List<BigItemStack> pattern =
+						FactoryPanelScreen.convertRecipeToPackageOrderContext(recipe, inputs, true);
+					if (pattern.stream().filter(item -> !item.stack.isEmpty()).count() != ingredientSlots) {
+						break;
+					}
+					CraftingEntry craft = fluidlogistics$takeCrafts(available, pattern, remaining);
+					if (craft == null) {
+						break;
+					}
+					crafts.add(craft);
+					remaining -= craft.count();
+				}
 			}
 		}
+		PackageOrderWithCrafts craftedOrder = new PackageOrderWithCrafts(order.orderedStacks(), crafts);
+		return craftedOrder.orderedStacksMatchOrderedRecipes() ? craftedOrder : order;
+	}
+
+	@Unique
+	@Nullable
+	private static CraftingEntry fluidlogistics$takeCrafts(InventorySummary available, List<BigItemStack> pattern,
+		int count) {
+		if (count <= 0) {
+			return null;
+		}
+		InventorySummary required = new InventorySummary();
+		required.addAllBigItemStacks(pattern);
+		List<BigItemStack> ingredients = required.getStacks();
+		count = fluidlogistics$getCraftableSets(ingredients, available::getCountOf, count);
+		if (count == 0) {
+			return null;
+		}
+		for (BigItemStack ingredient : ingredients) {
+			available.add(ingredient.stack, -ingredient.count * count);
+		}
+		return new CraftingEntry(new PackageOrder(pattern), count);
 	}
 
 	@WrapOperation(method = "renderForeground", at = @At(value = "INVOKE",
@@ -342,35 +435,27 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 	private void fluidlogistics$updateCraftableAmountsWithCustomEntries() {
 		InventorySummary usedItems = new InventorySummary();
 		InventorySummary availableItems = new InventorySummary();
-
-		for (BigItemStack ordered : itemsToOrder) {
-			availableItems.add(ordered.stack, ordered.count);
-		}
-
-		boolean hasCustomEntries = false;
+		availableItems.addAllBigItemStacks(itemsToOrder);
+		List<CraftableBigItemStack> ordinaryRecipes = new ArrayList<>();
 
 		for (CraftableBigItemStack cbis : recipesToOrder) {
 			PackageResourceCraftingData data = PackageResourceCrafting.get(cbis).orElse(null);
-			if (data != null) {
-				hasCustomEntries = true;
-
-				int outputCount = data.outputCount();
-				if (outputCount <= 0) {
-					cbis.count = 0;
-					continue;
-				}
-
-				int maxSets = fluidlogistics$getCustomCraftableSets(
-					availableItems, usedItems, data.requirements());
-				cbis.count = Math.min(cbis.count, maxSets * outputCount);
-
-				int committedSets = cbis.count / outputCount;
-				for (BigItemStack requirement : data.requirements()) {
-					usedItems.add(requirement.stack, requirement.count * committedSets);
-				}
+			if (data == null) {
+				ordinaryRecipes.add(cbis);
 				continue;
 			}
+			int outputCount = data.outputCount();
+			List<BigItemStack> requirements = data.requirements();
+			int maxSets = fluidlogistics$getCraftableSets(requirements,
+				stack -> availableItems.getCountOf(stack) - usedItems.getCountOf(stack), Integer.MAX_VALUE);
+			cbis.count = (int) Math.min(cbis.count, (long) maxSets * outputCount);
+			int committedSets = cbis.count / outputCount;
+			for (BigItemStack requirement : requirements) {
+				usedItems.add(requirement.stack, requirement.count * committedSets);
+			}
+		}
 
+		for (CraftableBigItemStack cbis : ordinaryRecipes) {
 			Pair<Integer, List<List<BigItemStack>>> craftingResult = maxCraftable(cbis, availableItems,
 				stack -> -usedItems.getCountOf(stack), -1);
 			int maxCraftable = craftingResult.getFirst();
@@ -392,48 +477,28 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 		}
 
 		canRequestCraftingPackage = false;
-		if (hasCustomEntries) {
-			return;
-		}
+	}
 
-		for (BigItemStack ordered : itemsToOrder) {
-			if (usedItems.getCountOf(ordered.stack) != ordered.count) {
-				return;
+	@Unique
+	private static int fluidlogistics$getCraftableSets(List<BigItemStack> requirements,
+		ToIntFunction<ItemStack> available, int limit) {
+		if (requirements.isEmpty()) {
+			return 0;
+		}
+		for (BigItemStack requirement : requirements) {
+			if (requirement.count <= 0) {
+				return 0;
 			}
+			limit = Math.min(limit, available.applyAsInt(requirement.stack) / requirement.count);
 		}
-		canRequestCraftingPackage = true;
-	}
-
-	@Unique
-	private static int fluidlogistics$getCustomCraftableSets(InventorySummary availableItems,
-		List<BigItemStack> existingOrders,
-		List<BigItemStack> requirements) {
-		int craftableSets = Integer.MAX_VALUE;
-		for (BigItemStack requirement : requirements) {
-			int orderedCount = fluidlogistics$getMatchingCount(existingOrders, requirement.stack);
-			int available = availableItems.getCountOf(requirement.stack) - orderedCount;
-			craftableSets = Math.min(craftableSets, available / requirement.count);
-		}
-		return craftableSets == Integer.MAX_VALUE ? 0 : Math.max(0, craftableSets);
-	}
-
-	@Unique
-	private static int fluidlogistics$getCustomCraftableSets(InventorySummary availableItems,
-		InventorySummary usedItems,
-		List<BigItemStack> requirements) {
-		int craftableSets = Integer.MAX_VALUE;
-		for (BigItemStack requirement : requirements) {
-			int available = availableItems.getCountOf(requirement.stack) - usedItems.getCountOf(requirement.stack);
-			craftableSets = Math.min(craftableSets, available / requirement.count);
-		}
-		return craftableSets == Integer.MAX_VALUE ? 0 : Math.max(0, craftableSets);
+		return Math.max(0, limit);
 	}
 
 	@Unique
 	private static boolean fluidlogistics$canFitCustomRecipe(List<BigItemStack> existingOrders,
 		List<BigItemStack> requirements) {
 		int totalTypes = existingOrders.size();
-		List<ItemStack> newTypes = new java.util.ArrayList<>();
+		List<ItemStack> newTypes = new ArrayList<>();
 
 		for (BigItemStack requirement : requirements) {
 			if (fluidlogistics$hasMatchingStack(existingOrders, requirement.stack)
@@ -596,9 +661,9 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 				return;
 			}
 
-			applicableSets = fluidlogistics$getCustomCraftableSets(
-				availableItems, itemsToOrder, data.requirements());
-			applicableSets = Math.min(requestedSets, applicableSets);
+			applicableSets = fluidlogistics$getCraftableSets(data.requirements(),
+				stack -> availableItems.getCountOf(stack) - fluidlogistics$getMatchingCount(itemsToOrder, stack),
+				requestedSets);
 		}
 
 		if (applicableSets <= 0) {
