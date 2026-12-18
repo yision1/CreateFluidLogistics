@@ -17,7 +17,6 @@ import com.yision.fluidlogistics.content.logistics.filter.PackageListFilterItem;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageItem;
 import com.yision.fluidlogistics.content.processing.snowGolemFreezer.SnowGolemFreezerBlockItem;
 import com.yision.fluidlogistics.content.schematics.FluidSchematicItem;
-import com.yision.fluidlogistics.item.CompressedTankItem;
 import com.yision.fluidlogistics.migration.item.LegacyItemAliases;
 
 import net.minecraft.core.registries.Registries;
@@ -57,14 +56,6 @@ public class AllItems {
 
 	public static final ItemEntry<CopperBucketItem> COPPER_BUCKET = REGISTRATE
 		.item("copper_bucket", CopperBucketItem::new)
-		.properties(p -> p.stacksTo(1))
-		.model(AssetLookup.itemModelWithPartials())
-		.setData(ProviderType.LANG, NonNullBiConsumer.noop())
-		.register();
-
-	public static final ItemEntry<CompressedTankItem> COMPRESSED_STORAGE_TANK = REGISTRATE
-		.item("compressed_storage_tank", CompressedTankItem::new)
-		.removeTab(ResourceKey.create(Registries.CREATIVE_MODE_TAB, FluidLogistics.asResource("fluidlogistics_tab")))
 		.properties(p -> p.stacksTo(1))
 		.model(AssetLookup.itemModelWithPartials())
 		.setData(ProviderType.LANG, NonNullBiConsumer.noop())

@@ -141,7 +141,7 @@ public class FluidLogisticsJEI implements IModPlugin {
 	public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
 		runtime = jeiRuntime;
 		List<ItemStack> hidden = jeiRuntime.getIngredientManager().getAllIngredients(VanillaTypes.ITEM_STACK).stream()
-			.filter(stack -> FluidProxyRegistry.isProxy(stack) || stack.is(AllItems.COMPRESSED_STORAGE_TANK.get()))
+			.filter(FluidProxyRegistry::isProxy)
 			.toList();
 		if (!hidden.isEmpty())
 			jeiRuntime.getIngredientManager().removeIngredientsAtRuntime(VanillaTypes.ITEM_STACK, hidden);

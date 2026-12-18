@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Клацніть правою кнопкою миші з вирізаним гарбузом у руці, щоб надягнути його на голову сніговому ґолему",
   "fluidlogistics.recipe.fan_cooling": "Масове заморожування",
   "gui.fluidlogistics.creative_banner.title": "Логістика рідин",
-  "item.fluidlogistics.compressed_storage_tank": "Стиснений бак для зберігання",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Клацніть правою кнопкою на резервуарі з рідиною, щоб _передати рідину_ та _витратити_ стислий резервуар.",
   "item.fluidlogistics.copper_bucket": "Мідне відро",
   "item.fluidlogistics.empty_fluid_schematic": "Порожня рідинна намітка",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "Використовується на _креслярському столі_.",

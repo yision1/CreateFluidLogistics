@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Kliknij bałwana prawym przyciskiem myszy, trzymając wykrojoną dynię, aby założyć mu dyniową głowę",
   "fluidlogistics.recipe.fan_cooling": "Masowe zamrażanie",
   "gui.fluidlogistics.creative_banner.title": "Logistyka płynów",
-  "item.fluidlogistics.compressed_storage_tank": "Skompresowany zbiornik",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Kliknij PPM na zbiornik, aby _przenieść płyn_ i _zużyć_ skompresowany zbiornik",
   "item.fluidlogistics.copper_bucket": "Miedziane wiadro",
   "item.fluidlogistics.empty_fluid_schematic": "Pusty schemat płynów",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "Do użycia na _stole do planowania_.",

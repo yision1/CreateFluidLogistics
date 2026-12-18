@@ -3,13 +3,10 @@ package com.yision.fluidlogistics.foundation.gui;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.yision.fluidlogistics.foundation.fluid.FluidDisplayHelper;
-
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
 
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -45,20 +42,6 @@ public final class FluidTooltipHelper {
 				.withStyle(ChatFormatting.BLUE, ChatFormatting.ITALIC));
 		}
 		return lines;
-	}
-
-	public static List<Component> getCompressedTankTooltipLines(ItemStack stack, boolean advanced) {
-		return getCompressedTankTooltipLines(stack, advanced, true);
-	}
-
-	public static List<Component> getCompressedTankTooltipLines(ItemStack stack, boolean advanced,
-		boolean includeModName) {
-		FluidStack fluid = getCompressedTankFluid(stack);
-		return fluid.isEmpty() ? List.of() : getTooltipLines(fluid, advanced, includeModName);
-	}
-
-	public static FluidStack getCompressedTankFluid(ItemStack stack) {
-		return FluidDisplayHelper.getDisplayFluid(stack);
 	}
 
 	public static void addAdvancedComponentLines(List<Component> lines, FluidStack fluid, boolean advanced) {

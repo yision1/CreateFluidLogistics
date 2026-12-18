@@ -7,7 +7,6 @@ import java.util.function.UnaryOperator;
 
 import org.jetbrains.annotations.ApiStatus.Internal;
 
-import com.yision.fluidlogistics.datacomponent.FluidTankContent;
 import com.yision.fluidlogistics.datacomponent.PackageFluidContents;
 
 import net.minecraft.core.UUIDUtil;
@@ -23,11 +22,6 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public class AllDataComponents {
 	private static final DeferredRegister.DataComponents DATA_COMPONENTS = DeferredRegister
 		.createDataComponents(Registries.DATA_COMPONENT_TYPE, "fluidlogistics");
-
-	public static final DataComponentType<FluidTankContent> FLUID_TANK_CONTENT = register(
-		"fluid_tank_content",
-		builder -> builder.persistent(FluidTankContent.CODEC)
-			.networkSynchronized(FluidTankContent.STREAM_CODEC));
 
 	public static final DataComponentType<PackageFluidContents> PACKAGE_FLUID_CONTENT = register(
 		"package_fluid_content",

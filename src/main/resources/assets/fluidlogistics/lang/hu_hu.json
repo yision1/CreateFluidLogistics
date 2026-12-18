@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Kattints jobb gombbal egy faragott tökkel a hógólemre, hogy tökfejet adj neki",
   "fluidlogistics.recipe.fan_cooling": "Tömeges fagyasztás",
   "gui.fluidlogistics.creative_banner.title": "Folyadéklogisztika",
-  "item.fluidlogistics.compressed_storage_tank": "Sűrített tárolótartály",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Kattints jobb gombbal egy folyadéktartályra a _folyadék átadásához_ és a sűrített tárolótartály _megsemmisítéséhez_.",
   "item.fluidlogistics.copper_bucket": "Rézvödör",
   "item.fluidlogistics.empty_fluid_schematic": "Üres folyadéktervrajz",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "A _tervrajzasztalnál_ írható meg.",

@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Нажмите правой кнопкой мыши с вырезанной тыквой в руке, чтобы надеть её на голову снежному голему",
   "fluidlogistics.recipe.fan_cooling": "Массовая заморозка",
   "gui.fluidlogistics.creative_banner.title": "Жидкостная логистика",
-  "item.fluidlogistics.compressed_storage_tank": "Сжатый резервуар для хранения",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Нажми ПКМ по резервуару для жидкостей, чтобы _переместить жидкость_ и _потратить_ сжатый резервуар для хранения",
   "item.fluidlogistics.copper_bucket": "Медное ведро",
   "item.fluidlogistics.empty_fluid_schematic": "Пустая жидкостная схема",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "Используется на _схематичном столе_.",

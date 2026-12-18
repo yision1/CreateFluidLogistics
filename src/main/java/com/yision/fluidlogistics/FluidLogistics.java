@@ -39,9 +39,6 @@ import com.yision.fluidlogistics.content.logistics.copperFrogport.CopperFrogport
 import com.yision.fluidlogistics.content.logistics.factoryGauge.FactoryGaugeBehaviourAttachment;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.FactoryGaugeLootModifier;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.builtin.FluidContainerProbe;
-import com.yision.fluidlogistics.content.logistics.fluidPackage.CompressedTankFluidHandler;
-import com.yision.fluidlogistics.content.logistics.fluidPackage.CompressedTankItem;
-import com.yision.fluidlogistics.content.logistics.fluidPackage.CompressedTankTooltipModifier;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageContentHelper;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageEntityFluidHandler;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageFluidHandler;
@@ -131,9 +128,7 @@ public class FluidLogistics {
 		.setTooltipModifierFactory(item -> {
 			TooltipModifier base = item instanceof InfiniteFluidTankItem
 				? new InfiniteFluidTankItem.TooltipModifier(item, FontHelper.Palette.STANDARD_CREATE)
-				: item instanceof CompressedTankItem
-					? new CompressedTankTooltipModifier(item, FontHelper.Palette.STANDARD_CREATE)
-					: new ItemDescription.Modifier(item, FontHelper.Palette.STANDARD_CREATE);
+				: new ItemDescription.Modifier(item, FontHelper.Palette.STANDARD_CREATE);
 			return base.andThen(TooltipModifier.mapNull(KineticStats.create(item)));
 		})
 		.defaultCreativeTab(FLUID_LOGISTICS_TAB);
@@ -218,9 +213,6 @@ public class FluidLogistics {
 		event.registerBlock(Capabilities.FluidHandler.BLOCK,
 			(level, pos, state, blockEntity, side) -> WaterContainingCopperCasingFluidHandler.INSTANCE,
 			AllBlocks.WATER_CONTAINING_COPPER_CASING.get());
-		event.registerItem(Capabilities.FluidHandler.ITEM,
-			(stack, context) -> new CompressedTankFluidHandler(stack),
-			AllItems.COMPRESSED_STORAGE_TANK.get());
 		event.registerItem(Capabilities.FluidHandler.ITEM,
 			(stack, context) -> new FluidHandlerItemStack(
 				() -> AllDataComponents.COPPER_BUCKET_CONTENT, stack, CopperBucketItem.CAPACITY),

@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Haz clic derecho con una calabaza tallada para ponerle una cabeza de calabaza al gólem de nieve",
   "fluidlogistics.recipe.fan_cooling": "Congelación masiva",
   "gui.fluidlogistics.creative_banner.title": "Logística de fluidos",
-  "item.fluidlogistics.compressed_storage_tank": "Depósito de almacenamiento comprimido",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Haz clic derecho en un depósito de fluidos para _transferir el fluido_ y _consumir_ el depósito de almacenamiento comprimido.",
   "item.fluidlogistics.copper_bucket": "Cubo de cobre",
   "item.fluidlogistics.empty_fluid_schematic": "Esquema de fluidos vacío",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "Se utiliza en la _tabla de esquemas_.",

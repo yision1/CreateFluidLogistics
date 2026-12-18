@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "使用雕刻南瓜右键可以为雪傀儡带上南瓜头",
   "fluidlogistics.recipe.fan_cooling": "批量冷冻",
   "gui.fluidlogistics.creative_banner.title": "流体物流",
-  "item.fluidlogistics.compressed_storage_tank": "压缩储罐",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "对着流体储罐右键即可_转移流体_并_销毁_压缩储罐",
   "item.fluidlogistics.copper_bucket": "铜桶",
   "item.fluidlogistics.empty_fluid_schematic": "空白流体蓝图",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "可在_蓝图桌_中使用。",

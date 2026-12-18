@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Clique com o botão direito com uma abóbora esculpida para colocar uma cabeça de abóbora no Golem de Neve",
   "fluidlogistics.recipe.fan_cooling": "Congelamento em Massa",
   "gui.fluidlogistics.creative_banner.title": "Logística de Fluidos",
-  "item.fluidlogistics.compressed_storage_tank": "Tanque de Armazenamento Comprimido",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Clique com o botão direito em um Tanque de Fluidos para _transferir fluido_ e _consumir_ o Tanque de Armazenamento Comprimido.",
   "item.fluidlogistics.copper_bucket": "Balde de Cobre",
   "item.fluidlogistics.empty_fluid_schematic": "Esquema de Fluidos Vazio",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "Pode ser usado na _Mesa de Esquema_.",

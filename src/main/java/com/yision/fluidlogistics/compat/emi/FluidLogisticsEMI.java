@@ -9,7 +9,6 @@ import com.yision.fluidlogistics.content.logistics.factoryGauge.client.ResourceF
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidProxyRegistry;
 import com.yision.fluidlogistics.content.logistics.redstoneRequester.RedstoneRequesterAmountsAccess;
 import com.yision.fluidlogistics.foundation.fluid.FluidAmountHelper;
-import com.yision.fluidlogistics.registry.AllItems;
 
 import dev.emi.emi.api.EmiDragDropHandler;
 import dev.emi.emi.api.EmiEntrypoint;
@@ -44,8 +43,7 @@ public class FluidLogisticsEMI implements EmiPlugin {
 
 	@Override
 	public void register(EmiRegistry registry) {
-		registry.removeEmiStacks(stack -> FluidProxyRegistry.isProxy(stack.getItemStack())
-			|| stack.getItemStack().is(AllItems.COMPRESSED_STORAGE_TANK.get()));
+		registry.removeEmiStacks(stack -> FluidProxyRegistry.isProxy(stack.getItemStack()));
 		registry.addDragDropHandler(FilterScreen.class, FILTER_DRAG_DROP);
 		registry.addDragDropHandler(AttributeFilterScreen.class, ATTRIBUTE_FILTER_DRAG_DROP);
 		registry.addDragDropHandler(ResourceFactoryGaugeSetFilterScreen.class, RESOURCE_GAUGE_SET_FILTER_DRAG_DROP);

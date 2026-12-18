@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Oyulmuş bir balkabağıyla sağ tıklayarak Kar Golemine balkabağı kafası takabilirsiniz",
   "fluidlogistics.recipe.fan_cooling": "Toplu Dondurma",
   "gui.fluidlogistics.creative_banner.title": "Akışkan Lojistiği",
-  "item.fluidlogistics.compressed_storage_tank": "Sıkıştırılmış Depolama Tankı",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Bir Akışkan Tankına sağ tıklayarak _akışkanı aktarın_ ve Sıkıştırılmış Depolama Tankını _yok edin_.",
   "item.fluidlogistics.copper_bucket": "Bakır Kova",
   "item.fluidlogistics.empty_fluid_schematic": "Boş Akışkan Tasarısı",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "_Tasarı Masasında_ kullanılır.",

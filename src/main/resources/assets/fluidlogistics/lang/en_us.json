@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Right-click with a Carved Pumpkin to give the Snow Golem a pumpkin head",
   "fluidlogistics.recipe.fan_cooling": "Bulk Freezing",
   "gui.fluidlogistics.creative_banner.title": "Fluid Logistics",
-  "item.fluidlogistics.compressed_storage_tank": "Compressed Storage Tank",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Right-click a Fluid Tank to _transfer fluid_ and _consume_ the Compressed Storage Tank.",
   "item.fluidlogistics.copper_bucket": "Copper Bucket",
   "item.fluidlogistics.empty_fluid_schematic": "Empty Fluid Schematic",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "Used for writing at the _Schematic Table_.",

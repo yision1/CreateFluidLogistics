@@ -26,7 +26,6 @@ import com.yision.fluidlogistics.datacomponent.FluidTankContent;
 import com.yision.fluidlogistics.datacomponent.PackageFluidContents;
 import com.yision.fluidlogistics.foundation.fluid.FluidAmountHelper;
 import com.yision.fluidlogistics.infrastructure.config.Config;
-import com.yision.fluidlogistics.migration.packageData.LegacyFluidPackageMigration;
 import com.yision.fluidlogistics.registry.AllDataComponents;
 import com.yision.fluidlogistics.registry.AllItems;
 
@@ -71,11 +70,7 @@ public final class FluidPackageResourceType {
 	}
 
 	public static FluidStack getFluid(ItemStack carrierOrKey) {
-		if (!FLUID_TYPE.isValidCarrier(carrierOrKey)) {
-			return FluidStack.EMPTY;
-		}
-		return FluidProxyRegistry.isProxy(carrierOrKey) ? FluidProxyRegistry.getFluid(carrierOrKey)
-			: CompressedTankItem.getFluid(carrierOrKey).copyWithAmount(1);
+		return carrierOrKey == null ? FluidStack.EMPTY : FluidProxyRegistry.getFluid(carrierOrKey);
 	}
 
 	@ApiStatus.Internal
@@ -98,19 +93,17 @@ public final class FluidPackageResourceType {
 
 		@Override
 		public Collection<Item> keyItems() {
-			List<Item> items = new ArrayList<>(FluidProxyRegistry.items());
-			items.add(AllItems.COMPRESSED_STORAGE_TANK.get());
-			return items;
+			return FluidProxyRegistry.items();
 		}
 
 		@Override
 		public boolean isValidCarrier(ItemStack stack) {
-			return stack != null && (FluidProxyRegistry.isProxy(stack) || CompressedTankItem.isFluidStack(stack));
+			return stack != null && FluidProxyRegistry.isProxy(stack);
 		}
 
 		@Override
 		public boolean isPhysicalCarrier(ItemStack stack) {
-			return CompressedTankItem.isFluidStack(stack);
+			return false;
 		}
 
 		@Override
@@ -137,10 +130,7 @@ public final class FluidPackageResourceType {
 
 		@Override
 		public int amountOf(ItemStack carrierStack) {
-			if (!isPhysicalCarrier(carrierStack)) {
-				throw new IllegalArgumentException("invalid fluid resource carrier");
-			}
-			return Math.multiplyExact(CompressedTankItem.getFluidAmount(carrierStack), carrierStack.getCount());
+			throw new IllegalArgumentException("invalid fluid resource carrier");
 		}
 
 		@Override
@@ -171,12 +161,8 @@ public final class FluidPackageResourceType {
 
 		@Override
 		public void setPackageResources(ItemStack packageStack, List<PackageResource> resources) {
-			if (!PackageItem.isPackage(packageStack)
-				|| FluidPackageContentHelper.hasConflictingContents(packageStack)) {
-				throw new IllegalArgumentException("Cannot replace conflicting or invalid package contents");
-			}
-			if (LegacyFluidPackageMigration.hasLegacyContents(packageStack)) {
-				throw new IllegalArgumentException("Legacy package must be split before replacing fluid contents");
+			if (!PackageItem.isPackage(packageStack)) {
+				throw new IllegalArgumentException("Cannot replace invalid package contents");
 			}
 			if (FluidPackageItem.isFluidPackage(packageStack)
 				&& (resources.size() != 1 || FluidPackageContentHelper.hasItemContents(packageStack))) {
@@ -223,19 +209,6 @@ public final class FluidPackageResourceType {
 		@Override
 		public Set<DataComponentType<?>> packageComponents() {
 			return Set.of(AllDataComponents.PACKAGE_FLUID_CONTENT);
-		}
-
-		@Override
-		public void validatePackage(ItemStack packageStack) {
-			if (FluidPackageContentHelper.hasConflictingContents(packageStack)) {
-				throw new IllegalArgumentException(
-					"Package has both legacy and current fluid cargo; retain for recovery");
-			}
-		}
-
-		@Override
-		public ItemStack migratePackage(ItemStack packageStack) {
-			return FluidPackageContentHelper.migrateCopy(packageStack);
 		}
 
 		@Override

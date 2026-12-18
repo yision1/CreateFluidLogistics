@@ -4,21 +4,18 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.yision.fluidlogistics.FluidLogistics;
 import com.yision.fluidlogistics.api.packager.PackageInspection;
 import com.yision.fluidlogistics.api.packager.PackageResource;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResources;
-import com.yision.fluidlogistics.migration.packageData.LegacyFluidPackageMigration;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemContainerContents;
 
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -63,18 +60,7 @@ public final class FluidPackageHandler {
 		int nativeIndex = nativeLines.isEmpty() ? -1 : Collections.indexOfSubList(event.getToolTip(), nativeLines);
 		int insertionIndex;
 		if (nativeIndex >= 0) {
-			if (LegacyFluidPackageMigration.hasLegacyContents(box)) {
-				ItemStack displayBox = box.copy();
-				displayBox.set(AllDataComponents.PACKAGE_CONTENTS,
-					ItemContainerContents.fromItems(inspection.ordinaryItems()));
-				List<Component> itemLines = new ArrayList<>();
-				packageItem.appendHoverText(displayBox, event.getContext(), itemLines, event.getFlags());
-				event.getToolTip().subList(nativeIndex, nativeIndex + nativeLines.size()).clear();
-				event.getToolTip().addAll(nativeIndex, itemLines);
-				insertionIndex = nativeIndex + itemLines.size();
-			} else {
-				insertionIndex = nativeIndex + nativeLines.size();
-			}
+			insertionIndex = nativeIndex + nativeLines.size();
 		} else {
 			Component itemIdLine = Component.literal(BuiltInRegistries.ITEM.getKey(box.getItem()).toString())
 				.withStyle(ChatFormatting.DARK_GRAY);

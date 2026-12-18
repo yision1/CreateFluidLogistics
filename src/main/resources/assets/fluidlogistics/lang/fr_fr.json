@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "Faites un clic droit avec une citrouille sculptée pour mettre une tête de citrouille au golem de neige",
   "fluidlogistics.recipe.fan_cooling": "Congélation en masse",
   "gui.fluidlogistics.creative_banner.title": "Logistique des fluides",
-  "item.fluidlogistics.compressed_storage_tank": "Réservoir de stockage comprimé",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "Faites un clic droit sur un réservoir à fluide pour _transférer le fluide_ et _consommer_ le réservoir de stockage comprimé.",
   "item.fluidlogistics.copper_bucket": "Seau en cuivre",
   "item.fluidlogistics.empty_fluid_schematic": "Schéma de fluides vide",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "S'utilise sur la _table à schéma_.",

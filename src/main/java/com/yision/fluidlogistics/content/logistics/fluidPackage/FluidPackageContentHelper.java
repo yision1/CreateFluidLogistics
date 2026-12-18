@@ -1,5 +1,7 @@
 package com.yision.fluidlogistics.content.logistics.fluidPackage;
 
+import static com.yision.fluidlogistics.registry.AllDataComponents.PACKAGE_FLUID_CONTENT;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,7 +11,6 @@ import com.simibubi.create.foundation.item.ItemHelper;
 import com.yision.fluidlogistics.datacomponent.FluidTankContent;
 import com.yision.fluidlogistics.datacomponent.PackageFluidContents;
 import com.yision.fluidlogistics.infrastructure.config.Config;
-import com.yision.fluidlogistics.migration.packageData.LegacyFluidPackageMigration;
 import com.yision.fluidlogistics.registry.AllItems;
 
 import net.minecraft.world.item.ItemStack;
@@ -26,14 +27,10 @@ public final class FluidPackageContentHelper {
 	}
 
 	public static FluidStack getSingleContainedFluid(ItemStack packageStack) {
-		if (packageStack == null || !PackageItem.isPackage(packageStack) || hasConflictingContents(packageStack)) {
+		if (packageStack == null || !PackageItem.isPackage(packageStack) || hasItemContents(packageStack)) {
 			return FluidStack.EMPTY;
 		}
-		ItemStack normalized = migrateCopy(packageStack);
-		if (hasItemContents(normalized)) {
-			return FluidStack.EMPTY;
-		}
-		return getContainedFluid(normalized);
+		return getContainedFluid(packageStack);
 	}
 
 	public static FluidStack getContainedFluid(ItemStack packageStack) {
@@ -42,23 +39,14 @@ public final class FluidPackageContentHelper {
 	}
 
 	public static List<FluidStack> getContainedFluids(ItemStack packageStack) {
-		if (packageStack == null || !PackageItem.isPackage(packageStack) || hasConflictingContents(packageStack)) {
+		if (packageStack == null || !PackageItem.isPackage(packageStack)) {
 			return List.of();
 		}
-		PackageFluidContents content = packageStack.get(
-			com.yision.fluidlogistics.registry.AllDataComponents.PACKAGE_FLUID_CONTENT);
+		PackageFluidContents content = packageStack.get(PACKAGE_FLUID_CONTENT);
 		if (content == null) {
-			return LegacyFluidPackageMigration.getContainedFluids(packageStack);
+			return List.of();
 		}
 		return content.tanks().stream().map(FluidTankContent::fluid).toList();
-	}
-
-	public static boolean hasConflictingContents(ItemStack packageStack) {
-		return LegacyFluidPackageMigration.hasConflictingContents(packageStack);
-	}
-
-	public static ItemStack migrateCopy(ItemStack packageStack) {
-		return LegacyFluidPackageMigration.migrateCopy(packageStack);
 	}
 
 	public static ItemStackHandler readRawContents(ItemStack packageStack) {
@@ -85,31 +73,21 @@ public final class FluidPackageContentHelper {
 	}
 
 	public static void setCanonicalContents(ItemStack packageStack, FluidStack fluid) {
-		if (packageStack == null || !PackageItem.isPackage(packageStack) || hasConflictingContents(packageStack)) {
-			throw new IllegalArgumentException("Cannot replace conflicting or invalid package contents");
+		if (packageStack == null || !PackageItem.isPackage(packageStack)) {
+			throw new IllegalArgumentException("Cannot replace invalid package contents");
 		}
 		int capacity = getCapacity(packageStack);
 		if (fluid.isEmpty() || fluid.getAmount() > capacity) {
 			throw new IllegalArgumentException("fluid amount must be between 1 and " + capacity + " mB");
 		}
-		ItemStack normalized = migrateCopy(packageStack);
-		if (normalized.getItem() != packageStack.getItem()) {
-			throw new IllegalArgumentException("Legacy mixed fluid package must be migrated before replacing contents");
-		}
-		if (LegacyFluidPackageMigration.hasLegacyContents(normalized)) {
-			throw new IllegalArgumentException("Legacy mixed package must be split before replacing fluid contents");
-		}
-		PackageFluidContents content = normalized.get(
-			com.yision.fluidlogistics.registry.AllDataComponents.PACKAGE_FLUID_CONTENT);
+		PackageFluidContents content = packageStack.get(PACKAGE_FLUID_CONTENT);
 		if (content != null && content.tanks().size() > 1) {
 			throw new IllegalArgumentException("Combined package must be split before replacing fluid contents");
 		}
-		if (FluidPackageItem.isFluidPackage(packageStack) && hasItemContents(normalized)) {
+		if (FluidPackageItem.isFluidPackage(packageStack) && hasItemContents(packageStack)) {
 			throw new IllegalArgumentException("Fluid package cannot contain ordinary items");
 		}
-		copyItemContents(normalized, packageStack);
-		packageStack.set(com.yision.fluidlogistics.registry.AllDataComponents.PACKAGE_FLUID_CONTENT,
-			PackageFluidContents.single(fluid));
+		packageStack.set(PACKAGE_FLUID_CONTENT, PackageFluidContents.single(fluid));
 	}
 
 	public static FluidStack peekDrainOneBucket(ItemStack packageStack) {
@@ -121,16 +99,10 @@ public final class FluidPackageContentHelper {
 	}
 
 	public static FluidStack drainOneBucket(ItemStack packageStack, int tank, boolean simulate) {
-		if (packageStack == null || !PackageItem.isPackage(packageStack) || packageStack.getCount() != 1
-			|| hasConflictingContents(packageStack)) {
+		if (packageStack == null || !PackageItem.isPackage(packageStack) || packageStack.getCount() != 1) {
 			return FluidStack.EMPTY;
 		}
-		ItemStack normalized = migrateCopy(packageStack);
-		if (normalized.getItem() != packageStack.getItem()) {
-			return FluidStack.EMPTY;
-		}
-		PackageFluidContents content = normalized.get(
-			com.yision.fluidlogistics.registry.AllDataComponents.PACKAGE_FLUID_CONTENT);
+		PackageFluidContents content = packageStack.get(PACKAGE_FLUID_CONTENT);
 		if (content == null || tank < 0 || tank >= content.tanks().size()) {
 			return FluidStack.EMPTY;
 		}
@@ -141,7 +113,6 @@ public final class FluidPackageContentHelper {
 
 		FluidStack drained = contained.copyWithAmount(PACKAGE_DRAIN_AMOUNT);
 		if (!simulate) {
-			copyItemContents(normalized, packageStack);
 			List<FluidTankContent> remainingTanks = new ArrayList<>(content.tanks());
 			int remaining = contained.getAmount() - PACKAGE_DRAIN_AMOUNT;
 			if (remaining <= 0) {
@@ -150,24 +121,14 @@ public final class FluidPackageContentHelper {
 				remainingTanks.set(tank, new FluidTankContent(contained.copyWithAmount(remaining)));
 			}
 			if (remainingTanks.isEmpty()) {
-				packageStack.remove(com.yision.fluidlogistics.registry.AllDataComponents.PACKAGE_FLUID_CONTENT);
+				packageStack.remove(PACKAGE_FLUID_CONTENT);
 				if (!hasItemContents(packageStack)) {
 					packageStack.shrink(1);
 				}
 			} else {
-				packageStack.set(com.yision.fluidlogistics.registry.AllDataComponents.PACKAGE_FLUID_CONTENT,
-					new PackageFluidContents(remainingTanks));
+				packageStack.set(PACKAGE_FLUID_CONTENT, new PackageFluidContents(remainingTanks));
 			}
 		}
 		return drained;
-	}
-
-	private static void copyItemContents(ItemStack source, ItemStack target) {
-		ItemContainerContents contents = source.get(AllDataComponents.PACKAGE_CONTENTS);
-		if (contents == null) {
-			target.remove(AllDataComponents.PACKAGE_CONTENTS);
-		} else {
-			target.set(AllDataComponents.PACKAGE_CONTENTS, contents);
-		}
 	}
 }

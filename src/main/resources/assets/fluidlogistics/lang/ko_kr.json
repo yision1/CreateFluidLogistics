@@ -328,8 +328,6 @@
   "fluidlogistics.ponder.snow_golem_freezer/fueling.text_4": "조각된 호박을 들고 우클릭하면 눈 골렘에게 호박 머리를 씌울 수 있습니다.",
   "fluidlogistics.recipe.fan_cooling": "대량 냉동",
   "gui.fluidlogistics.creative_banner.title": "유체 물류",
-  "item.fluidlogistics.compressed_storage_tank": "압축 저장 탱크",
-  "item.fluidlogistics.compressed_storage_tank.tooltip.summary": "유체 탱크를 우클릭하면 _유체를 옮기고_ 압축 저장 탱크를 _소모합니다_.",
   "item.fluidlogistics.copper_bucket": "구리 양동이",
   "item.fluidlogistics.empty_fluid_schematic": "빈 유체 설계도",
   "item.fluidlogistics.empty_fluid_schematic.tooltip.summary": "_설계도 탁자_에서 사용할 수 있습니다.",
