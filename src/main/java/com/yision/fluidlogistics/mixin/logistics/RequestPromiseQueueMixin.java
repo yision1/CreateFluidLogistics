@@ -19,7 +19,7 @@ import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.packagerLink.RequestPromise;
 import com.simibubi.create.content.logistics.packagerLink.RequestPromiseQueue;
 import com.yision.fluidlogistics.api.packager.PackageResources;
-import com.yision.fluidlogistics.migration.item.LegacyFluidKeyMigration;
+import com.yision.fluidlogistics.content.logistics.packageResource.PackageOrderNormalizer;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -36,7 +36,7 @@ public abstract class RequestPromiseQueueMixin {
 	@Inject(method = "add", at = @At("HEAD"), remap = false)
 	private void fluidlogistics$normalizeAddedPromise(RequestPromise promise, CallbackInfo ci) {
 		if (PackageResources.isBootstrapped()) {
-			promise.promisedStack.stack = LegacyFluidKeyMigration.normalizeKey(promise.promisedStack.stack);
+			promise.promisedStack.stack = PackageOrderNormalizer.normalizeKey(promise.promisedStack.stack);
 		}
 	}
 

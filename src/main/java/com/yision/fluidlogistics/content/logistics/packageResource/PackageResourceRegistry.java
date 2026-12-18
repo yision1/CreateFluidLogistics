@@ -26,7 +26,6 @@ import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResourceType;
 import com.yision.fluidlogistics.api.packager.PackageUnpackContext;
 import com.yision.fluidlogistics.api.packager.PackageUnpackResult;
-import com.yision.fluidlogistics.migration.item.LegacyFluidKeyMigration;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -253,7 +252,7 @@ public final class PackageResourceRegistry {
 		for (PackageResourceType type : typesById.values()) {
 			packageStack = type.migratePackage(packageStack);
 		}
-		packageStack = LegacyFluidKeyMigration.normalizePackageOrder(packageStack);
+		packageStack = PackageOrderNormalizer.normalizePackageOrder(packageStack);
 		PackageAnalysis analysis = analyzePackage(packageStack);
 		validatePackage(packageStack);
 		analysis.requireExactPhysicalAmounts();

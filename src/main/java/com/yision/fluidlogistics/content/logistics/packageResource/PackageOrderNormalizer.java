@@ -1,4 +1,4 @@
-package com.yision.fluidlogistics.migration.item;
+package com.yision.fluidlogistics.content.logistics.packageResource;
 
 import org.jetbrains.annotations.Nullable;
 
@@ -6,14 +6,14 @@ import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.box.PackageItem.PackageOrderData;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrder;
-import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts.CraftingEntry;
+import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 
 import net.minecraft.world.item.ItemStack;
 
-public final class LegacyFluidKeyMigration {
-	private LegacyFluidKeyMigration() {
+public final class PackageOrderNormalizer {
+	private PackageOrderNormalizer() {
 	}
 
 	public static ItemStack normalizeKey(ItemStack stack) {
@@ -23,7 +23,7 @@ public final class LegacyFluidKeyMigration {
 		return PackageResources.normalizeKey(stack).orElseGet(stack::copy);
 	}
 
-	public static PackageOrder normalizeOrder(PackageOrder order) {
+	private static PackageOrder normalizeOrder(PackageOrder order) {
 		return new PackageOrder(order.stacks().stream()
 			.map(stack -> new BigItemStack(normalizeKey(stack.stack), stack.count))
 			.toList());

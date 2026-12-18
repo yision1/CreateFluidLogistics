@@ -5,9 +5,7 @@ import org.jetbrains.annotations.Nullable;
 
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock.PanelSlot;
 import com.simibubi.create.foundation.utility.CreateLang;
-import com.yision.fluidlogistics.migration.factoryGauge.LegacyFactoryGaugeMigration;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 
@@ -26,15 +24,9 @@ public final class ResourceFactoryGaugeNbt {
 	}
 
 	@Nullable
-	public static ResourceLocation determineTypeId(CompoundTag rawSlotTag, HolderLookup.Provider registries) {
-		String typeIdString = rawSlotTag.getString(TYPE_KEY);
-		if (!typeIdString.isEmpty()) {
-			ResourceLocation typeId = ResourceLocation.tryParse(typeIdString);
-			if (typeId != null)
-				return typeId;
-		}
-
-		return LegacyFactoryGaugeMigration.determineTypeId(rawSlotTag, registries);
+	public static ResourceLocation determineTypeId(CompoundTag rawSlotTag) {
+		String id = rawSlotTag.getString(TYPE_KEY);
+		return id.isEmpty() ? null : ResourceLocation.tryParse(id);
 	}
 
 	public static void writeTypeAndSettings(CompoundTag panelTag, ResourceLocation typeId,

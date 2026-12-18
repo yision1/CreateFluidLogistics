@@ -9,7 +9,6 @@ import org.jetbrains.annotations.Nullable;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.content.logistics.packager.PackagingRequest;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
-import com.yision.fluidlogistics.migration.item.LegacyFluidKeyMigration;
 
 import net.minecraft.world.item.ItemStack;
 
@@ -34,7 +33,7 @@ final class ResourcePackagingRequestHelper {
 		int linkIndex = request.linkIndex();
 		boolean finalLink = request.finalLink().booleanValue();
 		int packageIndex = request.packageCounter().getAndIncrement();
-		PackageOrderWithCrafts context = LegacyFluidKeyMigration.normalizeOrderContext(request.context());
+		PackageOrderWithCrafts context = PackageOrderNormalizer.normalizeOrderContext(request.context());
 
 		request.subtract(transferred);
 		boolean finalPackage = false;

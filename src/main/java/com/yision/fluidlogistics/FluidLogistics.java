@@ -172,7 +172,6 @@ public class FluidLogistics {
 		modEventBus.addListener(this::commonSetup);
 		modEventBus.addListener(this::registerCapabilities);
 		modEventBus.addListener(this::hideDisabledItems);
-		modEventBus.addListener(AllItems::registerAliases);
 		modEventBus.addListener(EventPriority.LOWEST, FluidProxyRegistry::register);
 
 		NeoForge.EVENT_BUS.register(this);

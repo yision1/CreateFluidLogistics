@@ -26,8 +26,7 @@ import com.yision.fluidlogistics.api.packager.PackageResourceType;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.ResourceGaugeDecision.ResourceRequestPlan;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourceRestockSettings;
-import com.yision.fluidlogistics.migration.factoryGauge.LegacyFactoryGaugeMigration;
-import com.yision.fluidlogistics.migration.item.LegacyFluidKeyMigration;
+import com.yision.fluidlogistics.content.logistics.packageResource.PackageOrderNormalizer;
 
 import net.createmod.catnip.platform.CatnipServices;
 import net.minecraft.ChatFormatting;
@@ -584,7 +583,7 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 		CompoundTag rawSlotTag = nbt.getCompound(ResourceFactoryGaugeNbt.slotTagName(slot))
 			.copy();
 
-		gaugeTypeId = ResourceFactoryGaugeNbt.determineTypeId(rawSlotTag, registries);
+		gaugeTypeId = ResourceFactoryGaugeNbt.determineTypeId(rawSlotTag);
 		if (gaugeTypeId != null && FactoryGauges.get(gaugeTypeId)
 			.isEmpty())
 			gaugeTypeId = null;
@@ -598,14 +597,14 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 		}
 
 		activeCraftingArrangement = activeCraftingArrangement.stream()
-			.map(LegacyFluidKeyMigration::normalizeKey)
+			.map(PackageOrderNormalizer::normalizeKey)
 			.toList();
 		fluidlogistics$readResourceState(rawSlotTag);
 		fluidlogistics$normalizeLoadedFilter();
 	}
 
 	private void fluidlogistics$readResourceState(CompoundTag rawSlotTag) {
-		CompoundTag stateTag = LegacyFactoryGaugeMigration.readSettings(rawSlotTag);
+		CompoundTag stateTag = rawSlotTag.getCompound(ResourceFactoryGaugeNbt.STATE_KEY);
 
 		int threshold = stateTag.contains("RestockThreshold", Tag.TAG_INT) ? stateTag.getInt("RestockThreshold")
 			: ResourceGaugeHelper.DEFAULT_RESTOCK_THRESHOLD;

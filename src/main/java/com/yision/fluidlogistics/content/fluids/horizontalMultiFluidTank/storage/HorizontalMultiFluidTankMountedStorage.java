@@ -12,13 +12,10 @@ import com.simibubi.create.content.contraptions.Contraption;
 import com.yision.fluidlogistics.content.fluids.horizontalMultiFluidTank.HorizontalMultiFluidTankBlockEntity;
 import com.yision.fluidlogistics.content.fluids.multiFluidTank.SmartMultiFluidTank;
 import com.yision.fluidlogistics.content.fluids.multiFluidTank.storage.AbstractMultiFluidTankMountedStorage;
-import com.yision.fluidlogistics.migration.mountedStorage.LegacyMountedFluidStorageMigration;
 import com.yision.fluidlogistics.registry.AllMountedStorageTypes;
 
 import net.createmod.catnip.animation.LerpedFloat;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -86,9 +83,5 @@ public class HorizontalMultiFluidTankMountedStorage
 			fluids.add(inventory.getFluidInTank(i).copy());
 		}
 		return new HorizontalMultiFluidTankMountedStorage(inventory.getCapacity(), inventory.getTanks(), fluids);
-	}
-
-	public static HorizontalMultiFluidTankMountedStorage fromLegacy(HolderLookup.Provider registries, CompoundTag nbt) {
-		return LegacyMountedFluidStorageMigration.readHorizontal(registries, nbt);
 	}
 }

@@ -25,7 +25,6 @@ import com.yision.fluidlogistics.api.packager.PackageResource;
 import com.yision.fluidlogistics.api.packager.PackageResourceType;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.datacomponent.PackageFluidContents;
-import com.yision.fluidlogistics.migration.item.LegacyFluidKeyMigration;
 
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.util.RandomSource;
@@ -48,7 +47,7 @@ public final class ResourceRepackagingPlan {
 		for (PackageInspection inspection : sorted) {
 			expected.add(inspection);
 			ItemStack source = inspection.packageStack();
-			PackageOrderWithCrafts sourceContext = LegacyFluidKeyMigration.normalizeOrderContext(
+			PackageOrderWithCrafts sourceContext = PackageOrderNormalizer.normalizeOrderContext(
 				PackageItem.getOrderContext(source));
 			if (sourceContext != null) {
 				if (context != null && !context.equals(sourceContext)) {

@@ -17,7 +17,6 @@ import com.yision.fluidlogistics.content.logistics.filter.PackageListFilterItem;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageItem;
 import com.yision.fluidlogistics.content.processing.snowGolemFreezer.SnowGolemFreezerBlockItem;
 import com.yision.fluidlogistics.content.schematics.FluidSchematicItem;
-import com.yision.fluidlogistics.migration.item.LegacyItemAliases;
 
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -26,7 +25,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import net.neoforged.neoforge.common.Tags.Items;
-import net.neoforged.neoforge.registries.RegisterEvent;
 
 public class AllItems {
 	public static final ResourceLocation FLUID_GAUGE_TYPE_ID = FluidLogistics.asResource("fluid");
@@ -165,10 +163,6 @@ public class AllItems {
 				: roll < 195 ? FLUID_PACKAGE_WEATHERED.get()
 					: FLUID_PACKAGE_OXIDIZED.get();
 		return new ItemStack(fluidPackage);
-	}
-
-	public static void registerAliases(RegisterEvent event) {
-		LegacyItemAliases.register(event);
 	}
 
 	public static void register() {

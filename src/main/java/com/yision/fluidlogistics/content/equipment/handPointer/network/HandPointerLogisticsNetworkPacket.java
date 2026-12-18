@@ -14,7 +14,6 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.yision.fluidlogistics.content.equipment.handPointer.HandPointerItem;
 import com.yision.fluidlogistics.content.equipment.handPointer.logistics.LogisticsLinkResolver;
 import com.yision.fluidlogistics.infrastructure.network.FluidLogisticsPackets;
-import com.yision.fluidlogistics.migration.logistics.LegacyLogisticsNetworkMigration;
 
 import net.createmod.catnip.net.base.ServerboundPacketPayload;
 import net.minecraft.core.BlockPos;
@@ -93,7 +92,7 @@ public record HandPointerLogisticsNetworkPacket(
 		}
 
 		if (level.getBlockEntity(sourcePos) instanceof FactoryPanelBlockEntity panel) {
-			handleFactoryPanel(player, level, sourcePos, panel, handPointerStack);
+			handleFactoryPanel(player, sourcePos, panel, handPointerStack);
 			return;
 		}
 
@@ -109,10 +108,8 @@ public record HandPointerLogisticsNetworkPacket(
 		return player.getMainHandItem();
 	}
 
-	private void handleFactoryPanel(ServerPlayer player, Level level, BlockPos pos, FactoryPanelBlockEntity panel,
+	private void handleFactoryPanel(ServerPlayer player, BlockPos pos, FactoryPanelBlockEntity panel,
 		ItemStack handPointerStack) {
-		purgeLegacyRegisteredPosFromAllNetworks(level, pos);
-
 		List<FactoryPanelBehaviour> panels = getTargetPanels(panel);
 		if (panels.isEmpty()) {
 			displayStatus(player, "create.fluidlogistics.hand_pointer.logistics.no_panel_at_slot",
@@ -157,9 +154,6 @@ public record HandPointerLogisticsNetworkPacket(
 		LogisticallyLinkedBehaviour behaviour = resolved.behaviour();
 		if (behaviour == null) {
 			return;
-		}
-		if (!resolved.global()) {
-			purgeLegacyRegisteredPosFromAllNetworks(level, pos);
 		}
 
 		switch (action) {
@@ -321,10 +315,6 @@ public record HandPointerLogisticsNetworkPacket(
 		} else {
 			moveLocalBehaviourToNetwork(behaviour, newNetwork);
 		}
-	}
-
-	private static void purgeLegacyRegisteredPosFromAllNetworks(Level level, BlockPos pos) {
-		LegacyLogisticsNetworkMigration.purgeRegisteredPositionFromAllNetworks(level, pos);
 	}
 
 	@Override
