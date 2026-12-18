@@ -2,7 +2,7 @@ package com.yision.fluidlogistics.compat.emi;
 
 import org.jetbrains.annotations.Nullable;
 
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 
 import dev.emi.emi.api.stack.EmiIngredient;
 import dev.emi.emi.api.stack.EmiStack;
@@ -37,7 +37,7 @@ public final class EmiIngredientHelper {
 	public static ItemStack toGhostStack(EmiIngredient ingredient) {
 		FluidStack fluid = getFirstFluid(ingredient);
 		if (fluid != null) {
-			return PackageResourceTypes.createFluidKey(fluid);
+			return FluidPackageResourceType.createFluidKey(fluid);
 		}
 
 		for (EmiStack stack : ingredient.getEmiStacks()) {

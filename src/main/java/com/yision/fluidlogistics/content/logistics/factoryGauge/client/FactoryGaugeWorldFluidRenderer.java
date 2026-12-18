@@ -3,7 +3,6 @@ package com.yision.fluidlogistics.content.logistics.factoryGauge.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.foundation.blockEntity.behaviour.filtering.FilteringBehaviour;
 import com.yision.fluidlogistics.api.factorygauge.FactoryGaugeType;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.ResourceFactoryPanelBehaviour;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 import com.yision.fluidlogistics.infrastructure.config.Config;
@@ -32,7 +31,7 @@ public final class FactoryGaugeWorldFluidRenderer {
 			return false;
 
 		FactoryGaugeType gaugeType = gauge.registeredType().orElse(null);
-		return gaugeType != null && PackageResourceTypes.FLUID.equals(gaugeType.resourceTypeId());
+		return gaugeType != null && FluidPackageResourceType.FLUID.equals(gaugeType.resourceTypeId());
 	}
 
 	public static boolean usesFluidBlockRendering(FilteringBehaviour behaviour) {

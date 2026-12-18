@@ -1,6 +1,6 @@
 package com.yision.fluidlogistics.compat.ghost;
 
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidProxyRegistry;
 
 import net.minecraft.world.item.ItemStack;
@@ -12,7 +12,7 @@ public final class FluidGhostStacks {
 	}
 
 	public static ItemStack fromFluid(FluidStack fluid) {
-		return PackageResourceTypes.createFluidKey(fluid);
+		return FluidPackageResourceType.createFluidKey(fluid);
 	}
 
 	public static boolean isFluidGhost(ItemStack stack) {
@@ -23,6 +23,6 @@ public final class FluidGhostStacks {
 		if (!isFluidGhost(stack)) {
 			return FluidStack.EMPTY;
 		}
-		return PackageResourceTypes.getFluid(stack);
+		return FluidPackageResourceType.getFluid(stack);
 	}
 }

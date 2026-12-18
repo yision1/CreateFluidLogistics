@@ -19,7 +19,6 @@ import com.yision.fluidlogistics.api.factorygauge.FactoryGaugeType;
 import com.yision.fluidlogistics.api.factorygauge.FactoryGauges;
 import com.yision.fluidlogistics.api.handpointer.PackagerAddresses;
 import com.yision.fluidlogistics.api.handpointer.crafter.HandPointerCrafterAdapters;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.compat.CompatMods;
 import com.yision.fluidlogistics.compat.createdragonsplus.CreateDragonsPlusCompat;
@@ -42,6 +41,7 @@ import com.yision.fluidlogistics.content.logistics.factoryGauge.builtin.FluidCon
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageContentHelper;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageEntityFluidHandler;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageFluidHandler;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidProxyRegistry;
 import com.yision.fluidlogistics.content.logistics.fluidPackager.FluidPackagerBlockEntity;
 import com.yision.fluidlogistics.content.logistics.fluidPackager.repackager.FluidRepackagerBlockEntity;
@@ -157,10 +157,10 @@ public class FluidLogistics {
 			asResource("create_mechanical_crafter"), CreateMechanicalCrafterAdapter.INSTANCE);
 		AllBlockEntities.register();
 		AllItems.register();
-		PackageResourceTypes.registerBuiltIns();
+		PackageResources.register(FluidPackageResourceType.fluid());
 		FactoryGauges.register(new FactoryGaugeType(
 			AllItems.FLUID_GAUGE_TYPE_ID,
-			PackageResourceTypes.FLUID,
+			FluidPackageResourceType.FLUID,
 			AllItems.FLUID_FACTORY_GAUGE,
 			FluidContainerProbe.INSTANCE));
 		AllMenuTypes.register();

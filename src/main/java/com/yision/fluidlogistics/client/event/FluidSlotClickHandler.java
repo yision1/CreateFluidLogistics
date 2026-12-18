@@ -4,8 +4,8 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.simibubi.create.content.fluids.transfer.GenericItemEmptying;
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterMenu;
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterScreen;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.api.packager.client.PackageResourceClient;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 import com.yision.fluidlogistics.content.logistics.redstoneRequester.RedstoneRequesterAmountsAccess;
 import com.yision.fluidlogistics.foundation.fluid.FluidAmountHelper;
 
@@ -98,7 +98,7 @@ public final class FluidSlotClickHandler {
 
 		int slotIndex = slot.getSlotIndex();
 		PackageResourceClient.submitGhostItem(
-			menu, slotIndex, PackageResourceTypes.createFluidKey(emptyResult.getFirst()));
+			menu, slotIndex, FluidPackageResourceType.createFluidKey(emptyResult.getFirst()));
 		((RedstoneRequesterAmountsAccess) screen).fluidlogistics$getAmounts()
 			.set(slotIndex, FluidAmountHelper.DEFAULT_FLUID_REQUEST_AMOUNT);
 		return true;

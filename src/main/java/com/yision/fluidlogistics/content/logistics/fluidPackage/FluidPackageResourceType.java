@@ -11,14 +11,13 @@ import org.jetbrains.annotations.ApiStatus;
 
 import com.simibubi.create.content.logistics.box.PackageEntity;
 import com.simibubi.create.content.logistics.box.PackageItem;
+import com.yision.fluidlogistics.FluidLogistics;
 import com.yision.fluidlogistics.api.packager.PackageDestroyContext;
 import com.yision.fluidlogistics.api.packager.PackageInspection;
 import com.yision.fluidlogistics.api.packager.PackageResource;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResourceGoggleInformation;
 import com.yision.fluidlogistics.api.packager.PackageResourceType;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
-import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.api.packager.PackageUnpackContext;
 import com.yision.fluidlogistics.compat.CompatMods;
 import com.yision.fluidlogistics.compat.createenchantmentindustry.CreateEnchantmentIndustryCompat;
@@ -51,8 +50,8 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler.FluidAction;
 
 @ApiStatus.Internal
 public final class FluidPackageResourceType {
+	public static final ResourceLocation FLUID = FluidLogistics.asResource("fluid");
 	private static final PackageResourceType FLUID_TYPE = new FluidResourceType();
-	private static boolean builtInsRegistered;
 
 	private FluidPackageResourceType() {
 		throw new AssertionError("This class should not be instantiated");
@@ -73,14 +72,6 @@ public final class FluidPackageResourceType {
 		return carrierOrKey == null ? FluidStack.EMPTY : FluidProxyRegistry.getFluid(carrierOrKey);
 	}
 
-	@ApiStatus.Internal
-	public static synchronized void registerBuiltIns() {
-		if (builtInsRegistered) {
-			return;
-		}
-		PackageResources.register(FLUID_TYPE);
-		builtInsRegistered = true;
-	}
 
 	private static final class FluidResourceType
 		implements PackageResourceType, PackageResourceGoggleInformation {
@@ -88,7 +79,7 @@ public final class FluidPackageResourceType {
 
 		@Override
 		public ResourceLocation id() {
-			return PackageResourceTypes.FLUID;
+			return FluidPackageResourceType.FLUID;
 		}
 
 		@Override
@@ -99,11 +90,6 @@ public final class FluidPackageResourceType {
 		@Override
 		public boolean isValidCarrier(ItemStack stack) {
 			return stack != null && FluidProxyRegistry.isProxy(stack);
-		}
-
-		@Override
-		public boolean isPhysicalCarrier(ItemStack stack) {
-			return false;
 		}
 
 		@Override
@@ -129,14 +115,25 @@ public final class FluidPackageResourceType {
 		}
 
 		@Override
-		public int amountOf(ItemStack carrierStack) {
-			throw new IllegalArgumentException("invalid fluid resource carrier");
-		}
-
-		@Override
 		public int maxPerPackage(ItemStack normalizedKey) {
 			normalizeKey(normalizedKey);
 			return Config.getFluidPerPackage();
+		}
+
+		@Override
+		public int remainingCombinedCapacity(ItemStack packageStack, ItemStack normalizedKey) {
+			var contents = packageStack.get(AllDataComponents.PACKAGE_FLUID_CONTENT);
+			int capacity = Config.getFluidPerPackage();
+			if (contents == null) {
+				return capacity;
+			}
+			FluidStack fluid = getFluid(normalizedKey);
+			boolean hasSlot = contents.tanks().size() < PackageFluidContents.MAX_FLUIDS;
+			for (FluidTankContent tank : contents.tanks()) {
+				capacity -= tank.getAmount();
+				hasSlot |= FluidStack.isSameFluidSameComponents(tank.fluid(), fluid);
+			}
+			return hasSlot ? capacity : 0;
 		}
 
 		@Override
@@ -227,12 +224,12 @@ public final class FluidPackageResourceType {
 				return Optional.empty();
 			}
 			ItemStack key = createFluidKey(fluid);
-			return Optional.of(new PackageResource(PackageResourceTypes.FLUID, key, fluid.getAmount()));
+			return Optional.of(new PackageResource(FluidPackageResourceType.FLUID, key, fluid.getAmount()));
 		}
 
 		@Override
 		public int unpackAmount(PackageUnpackContext context, PackageResource resource, boolean simulate) {
-			if (!resource.typeId().equals(PackageResourceTypes.FLUID)) {
+			if (!resource.typeId().equals(FluidPackageResourceType.FLUID)) {
 				return 0;
 			}
 			Level level = context.level();
@@ -359,6 +356,31 @@ public final class FluidPackageResourceType {
 		@Override
 		public int factoryPanelMaxValue(ItemStack normalizedKey) {
 			return 100;
+		}
+
+		@Override
+		public int factoryPanelTargetMaximum(ItemStack key) {
+			return FluidAmountHelper.MAX_FACTORY_GAUGE_TARGET_AMOUNT;
+		}
+
+		@Override
+		public boolean hasExactTargetInput() {
+			return true;
+		}
+
+		@Override
+		public String factoryPanelValueLabel(ItemStack key, int row, int value, int exactAmount) {
+			return format(key, exactAmount, Format.PRECISE);
+		}
+
+		@Override
+		public String promisedTranslationKey() {
+			return "fluidlogistics.gauge.promised_fluid";
+		}
+
+		@Override
+		public ItemStack packagePreview(ItemStack packageStack) {
+			return packageStack.transmuteCopy(AllItems.FLUID_PACKAGE.get());
 		}
 
 		@Override

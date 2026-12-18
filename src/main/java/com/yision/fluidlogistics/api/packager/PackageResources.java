@@ -45,8 +45,8 @@ public final class PackageResources {
 		return REGISTRY.findType(carrierStack);
 	}
 
-	public static Optional<PackageResource> readResource(ItemStack carrierStack) {
-		return REGISTRY.readResource(carrierStack);
+	public static Optional<PackageResource> readResource(ItemStack packageStack) {
+		return REGISTRY.readResource(packageStack);
 	}
 
 	public static Optional<ItemStack> normalizeKey(ItemStack carrierStack) {
@@ -63,6 +63,10 @@ public final class PackageResources {
 
 	public static boolean sameResource(ItemStack first, ItemStack second) {
 		return REGISTRY.sameResource(first, second);
+	}
+
+	public static boolean sameNormalizedResource(ItemStack firstKey, ItemStack secondKey) {
+		return REGISTRY.sameNormalizedResource(firstKey, secondKey);
 	}
 
 	public static PackageInspection inspectPackage(ItemStack packageStack) {

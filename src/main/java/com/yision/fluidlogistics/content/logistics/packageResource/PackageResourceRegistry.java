@@ -97,6 +97,9 @@ public final class PackageResourceRegistry {
 						"package resource type id changed during bootstrap: " + entry.getKey());
 				}
 				Objects.requireNonNull(type.display(), "display for " + id);
+				if (type.packageComponents().isEmpty() || type.packageComponents().contains(AllDataComponents.PACKAGE_CONTENTS)) {
+					throw new IllegalStateException("resource type must declare its package payload components: " + id);
+				}
 				for (Item carrier : type.keyItems()) {
 					Objects.requireNonNull(carrier, "resource key item for " + id);
 					if (carrier == Items.AIR || new ItemStack(carrier).getMaxStackSize() != 1) {
@@ -160,19 +163,10 @@ public final class PackageResourceRegistry {
 		return Optional.of(type);
 	}
 
-	public Optional<PackageResource> readResource(ItemStack carrierStack) {
-		return findType(carrierStack)
-			.filter(type -> type.isPhysicalCarrier(carrierStack))
-			.map(type -> readResource(type, carrierStack.copy()));
-	}
-
-	private PackageResource readResource(PackageResourceType type, ItemStack carrierStack) {
-		int amount = type.amountOf(carrierStack);
-		if (amount <= 0) {
-			throw new IllegalArgumentException("resource amount must be positive for " + type.id());
-		}
-		ItemStack key = validateNormalizedKey(type, type.normalizeKey(carrierStack.copy()));
-		return new PackageResource(type.id(), key, amount);
+	public Optional<PackageResource> readResource(ItemStack packageStack) {
+		PackageInspection inspection = inspectPackage(packageStack);
+		return inspection.resources().size() == 1 && !inspection.hasOrdinaryItems()
+			? Optional.of(inspection.resources().getFirst()) : Optional.empty();
 	}
 
 	public Optional<ItemStack> normalizeKey(ItemStack carrierStack) {
@@ -214,15 +208,29 @@ public final class PackageResourceRegistry {
 		if (firstType != secondType) {
 			return false;
 		}
+		if (ItemStack.isSameItemSameComponents(first, second)) {
+			return true;
+		}
 		ItemStack firstKey = validateNormalizedKey(firstType, firstType.normalizeKey(first.copy()));
 		ItemStack secondKey = validateNormalizedKey(secondType, secondType.normalizeKey(second.copy()));
 		return firstType.matches(firstKey.copy(), secondKey.copy());
 	}
 
+	public boolean sameNormalizedResource(ItemStack firstKey, ItemStack secondKey) {
+		Optional<PackageResourceType> firstTypeResult = findType(firstKey);
+		Optional<PackageResourceType> secondTypeResult = findType(secondKey);
+		if (firstTypeResult.isEmpty() || firstTypeResult.orElseThrow() != secondTypeResult.orElse(null))
+			return false;
+		if (ItemStack.isSameItemSameComponents(firstKey, secondKey))
+			return true;
+		PackageResourceType type = firstTypeResult.orElseThrow();
+		return type.matches(firstKey.copy(), secondKey.copy());
+	}
+
 	public PackageInspection inspectPackage(ItemStack packageStack) {
 		ensureFrozen();
 		Objects.requireNonNull(packageStack, "packageStack");
-		return analyzePackage(packageStack).inspection();
+		return analyzePackage(packageStack);
 	}
 
 	public ItemStack createPackage(ItemStack normalizedKey, int amount) {
@@ -253,10 +261,8 @@ public final class PackageResourceRegistry {
 			packageStack = type.migratePackage(packageStack);
 		}
 		packageStack = PackageOrderNormalizer.normalizePackageOrder(packageStack);
-		PackageAnalysis analysis = analyzePackage(packageStack);
 		validatePackage(packageStack);
-		analysis.requireExactPhysicalAmounts();
-		PackageInspection inspection = analysis.inspection();
+		PackageInspection inspection = analyzePackage(packageStack);
 		if (!inspection.hasResources() || inspection.canonical() && inspection.resources().stream().allMatch(
 			resource -> resource.amount() <= get(resource.typeId()).orElseThrow().maxPerPackage(resource.key()))) {
 			return List.of(packageStack.copyWithCount(1));
@@ -289,9 +295,7 @@ public final class PackageResourceRegistry {
 			return new PackageUnpackResult(0, context.packageStack());
 		}
 		validatePackage(context.packageStack());
-		PackageAnalysis analysis = analyzePackage(context.packageStack());
-		analysis.requireExactPhysicalAmounts();
-		PackageInspection inspection = analysis.inspection();
+		PackageInspection inspection = analyzePackage(context.packageStack());
 		if (inspection.isMixed() || inspection.hasOrdinaryItems() || inspection.resources().size() != 1) {
 			return new PackageUnpackResult(0, context.packageStack());
 		}
@@ -432,20 +436,16 @@ public final class PackageResourceRegistry {
 		grouped.forEach((id, resources) -> get(id).orElseThrow().onDestroyed(context, List.copyOf(resources)));
 	}
 
-	private boolean isCanonical(ItemStack packageStack, List<ResourceGroup> groups, List<ItemStack> ordinaryItems) {
-		if (groups.size() != 1 || !ordinaryItems.isEmpty()) {
+	private boolean isCanonical(ItemStack packageStack, List<PackageResource> resources, List<ItemStack> items) {
+		if (resources.size() != 1 || !items.isEmpty()) {
 			return false;
 		}
-		ResourceGroup group = groups.getFirst();
-		Optional<PackageResource> canonical = group.type.readCanonicalPackage(packageStack.copyWithCount(1));
-		if (canonical.isEmpty()) {
-			return false;
-		}
-		PackageResource candidate = canonical.orElseThrow();
-		return candidate.typeId().equals(group.type.id())
-			&& candidate.amount() == group.amount
-			&& group.type.matches(
-				group.key.copy(), validateNormalizedKey(group.type, candidate.key()));
+		PackageResource resource = resources.getFirst();
+		PackageResourceType type = typesById.get(resource.typeId());
+		return type.readCanonicalPackage(packageStack.copyWithCount(1))
+			.filter(candidate -> candidate.typeId().equals(type.id()) && candidate.amount() == resource.amount()
+				&& type.matches(resource.key(), validateNormalizedKey(type, candidate.key())))
+			.isPresent();
 	}
 
 	private List<PackageResourceType> typesIn(PackageInspection inspection) {
@@ -456,50 +456,25 @@ public final class PackageResourceRegistry {
 		return ids.stream().map(id -> get(id).orElseThrow()).toList();
 	}
 
-	private PackageAnalysis analyzePackage(ItemStack packageStack) {
+	private PackageInspection analyzePackage(ItemStack packageStack) {
 		if (!PackageItem.isPackage(packageStack)) {
-			return new PackageAnalysis(packageStack, List.of(), List.of(), false);
+			return new PackageInspection(packageStack, List.of(), List.of(), false);
 		}
-		List<ResourceGroup> groups = new ArrayList<>();
-		List<ItemStack> ordinaryItems = new ArrayList<>();
+		List<PackageResource> resources = new ArrayList<>();
 		for (PackageResourceType type : typesById.values()) {
+			if (type.packageComponents().stream().noneMatch(packageStack::has)) {
+				continue;
+			}
 			for (PackageResource resource : type.readPackageResources(packageStack.copy())) {
-				if (!resource.typeId().equals(type.id()) || resource.amount() <= 0) {
+				if (!resource.typeId().equals(type.id())) {
 					throw new IllegalStateException("invalid package resource for " + type.id());
 				}
-				groups.add(new ResourceGroup(type, validateNormalizedKey(type, resource.key()), resource.amount()));
+				resources.add(new PackageResource(type.id(), validateNormalizedKey(type, resource.key()), resource.amount()));
 			}
 		}
-		ItemContainerContents contents = packageStack.getOrDefault(
-			AllDataComponents.PACKAGE_CONTENTS, ItemContainerContents.EMPTY);
-		for (ItemStack item : contents.nonEmptyItems()) {
-			ItemStack stack = item.copy();
-			Optional<PackageResourceType> typeResult = findType(stack);
-			if (typeResult.isEmpty() || !typeResult.orElseThrow().isPhysicalCarrier(stack)) {
-				ordinaryItems.add(stack);
-				continue;
-			}
-			PackageResourceType type = typeResult.orElseThrow();
-			if (type.packageComponents().stream().anyMatch(packageStack::has)) {
-				ordinaryItems.add(stack);
-				continue;
-			}
-			PackageResource resource = readResource(type, stack);
-			ResourceGroup matching = null;
-			for (ResourceGroup group : groups) {
-				if (group.type == type && type.matches(group.key.copy(), resource.key())) {
-					matching = group;
-					break;
-				}
-			}
-			if (matching == null) {
-				groups.add(new ResourceGroup(type, resource.key(), resource.amount()));
-				continue;
-			}
-			matching.amount = Math.addExact(matching.amount, resource.amount());
-		}
-		return new PackageAnalysis(
-			packageStack, groups, ordinaryItems, isCanonical(packageStack, groups, ordinaryItems));
+		List<ItemStack> items = packageStack.getOrDefault(AllDataComponents.PACKAGE_CONTENTS, ItemContainerContents.EMPTY)
+			.nonEmptyStream().toList();
+		return new PackageInspection(packageStack, resources, items, isCanonical(packageStack, resources, items));
 	}
 
 	private static List<ItemStack> createOrdinaryPackages(List<ItemStack> ordinaryItems) {
@@ -574,7 +549,7 @@ public final class PackageResourceRegistry {
 		if (!PackageItem.isPackage(packageStack) || packageStack.getCount() != 1) {
 			throw new IllegalStateException("invalid package created by " + type.id());
 		}
-		PackageInspection inspection = analyzePackage(packageStack).inspection();
+		PackageInspection inspection = analyzePackage(packageStack);
 		if (!inspection.canonical() || inspection.hasOrdinaryItems() || inspection.resources().size() != 1) {
 			throw new IllegalStateException("package contents mismatch for " + type.id());
 		}
@@ -589,53 +564,6 @@ public final class PackageResourceRegistry {
 	private void ensureFrozen() {
 		if (state != State.FROZEN) {
 			throw new IllegalStateException("package resource registry has not been bootstrapped");
-		}
-	}
-
-	private static final class ResourceGroup {
-		private final PackageResourceType type;
-		private final ItemStack key;
-		private long amount;
-
-		private ResourceGroup(PackageResourceType type, ItemStack key, long amount) {
-			this.type = type;
-			this.key = key.copy();
-			this.amount = amount;
-		}
-	}
-
-	private static final class PackageAnalysis {
-		private final ItemStack packageStack;
-		private final List<ResourceGroup> groups;
-		private final List<ItemStack> ordinaryItems;
-		private final boolean canonical;
-
-		private PackageAnalysis(
-			ItemStack packageStack,
-			List<ResourceGroup> groups,
-			List<ItemStack> ordinaryItems,
-			boolean canonical) {
-			this.packageStack = packageStack;
-			this.groups = groups;
-			this.ordinaryItems = ordinaryItems;
-			this.canonical = canonical;
-		}
-
-		private PackageInspection inspection() {
-			List<PackageResource> resources = groups.stream()
-				.map(group -> new PackageResource(group.type.id(), group.key,
-					(int) Math.min(Integer.MAX_VALUE, group.amount)))
-				.toList();
-			return new PackageInspection(packageStack, resources, ordinaryItems, canonical);
-		}
-
-		private void requireExactPhysicalAmounts() {
-			for (ResourceGroup group : groups) {
-				if (group.amount > Integer.MAX_VALUE) {
-					throw new ArithmeticException(
-						"physical package resource amount exceeds integer range for " + group.type.id());
-				}
-			}
 		}
 	}
 

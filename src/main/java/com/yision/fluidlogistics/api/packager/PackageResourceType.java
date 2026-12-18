@@ -29,24 +29,13 @@ public interface PackageResourceType {
 		return 0;
 	}
 
-	@Contract(pure = true)
-	int amountOf(ItemStack carrierStack);
-
-	default boolean isPhysicalCarrier(ItemStack stack) {
-		return isValidCarrier(stack);
-	}
-
-	default List<PackageResource> readPackageResources(ItemStack packageStack) {
-		return List.of();
-	}
+	List<PackageResource> readPackageResources(ItemStack packageStack);
 
 	default void setPackageResources(ItemStack packageStack, List<PackageResource> resources) {
 		throw new UnsupportedOperationException("resource type does not support combined packages: " + id());
 	}
 
-	default Set<DataComponentType<?>> packageComponents() {
-		return Set.of();
-	}
+	Set<DataComponentType<?>> packageComponents();
 
 	default void validatePackage(ItemStack packageStack) {
 	}
@@ -56,6 +45,10 @@ public interface PackageResourceType {
 	}
 
 	int maxPerPackage(ItemStack normalizedKey);
+
+	default int remainingCombinedCapacity(ItemStack packageStack, ItemStack normalizedKey) {
+		return maxPerPackage(normalizedKey);
+	}
 
 	ItemStack createPackage(ItemStack normalizedKey, int amount);
 

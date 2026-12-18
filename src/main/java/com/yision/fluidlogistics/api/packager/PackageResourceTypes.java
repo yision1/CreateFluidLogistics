@@ -1,8 +1,5 @@
 package com.yision.fluidlogistics.api.packager;
 
-import org.jetbrains.annotations.ApiStatus;
-
-import com.yision.fluidlogistics.FluidLogistics;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 import com.yision.fluidlogistics.infrastructure.config.Config;
 
@@ -11,8 +8,9 @@ import net.minecraft.world.item.ItemStack;
 
 import net.neoforged.neoforge.fluids.FluidStack;
 
+@Deprecated
 public final class PackageResourceTypes {
-	public static final ResourceLocation FLUID = FluidLogistics.asResource("fluid");
+	public static final ResourceLocation FLUID = FluidPackageResourceType.FLUID;
 
 	private PackageResourceTypes() {
 		throw new AssertionError("This class should not be instantiated");
@@ -32,10 +30,5 @@ public final class PackageResourceTypes {
 
 	public static int getFluidPerPackage() {
 		return Config.getFluidPerPackage();
-	}
-
-	@ApiStatus.Internal
-	public static void registerBuiltIns() {
-		FluidPackageResourceType.registerBuiltIns();
 	}
 }

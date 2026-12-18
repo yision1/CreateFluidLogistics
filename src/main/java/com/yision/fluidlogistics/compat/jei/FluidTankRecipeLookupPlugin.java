@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 
 import javax.annotation.ParametersAreNonnullByDefault;
 
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 
 import mezz.jei.api.helpers.IJeiHelpers;
 import mezz.jei.api.neoforge.NeoForgeTypes;
@@ -85,7 +85,7 @@ final class FluidTankRecipeLookupPlugin implements IRecipeManagerPlugin {
 		}
 
 		ItemStack stack = itemStack.get();
-		FluidStack fluid = PackageResourceTypes.getFluid(stack);
+		FluidStack fluid = FluidPackageResourceType.getFluid(stack);
 		if (fluid.isEmpty()) {
 			return Optional.empty();
 		}

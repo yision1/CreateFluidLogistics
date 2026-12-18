@@ -169,6 +169,29 @@ public interface PackageResourceDisplay {
 		return 100;
 	}
 
+	default int factoryPanelTargetMaximum(ItemStack key) {
+		long maximum = factoryPanelUnits(key).stream()
+			.mapToLong(unit -> (long) unit.amountPerStep() * factoryPanelMaxValue(key))
+			.max().orElse(0L);
+		return (int) Math.min(Integer.MAX_VALUE, maximum);
+	}
+
+	default boolean hasExactTargetInput() {
+		return false;
+	}
+
+	default String factoryPanelValueLabel(ItemStack key, int row, int value, int exactAmount) {
+		return factoryPanelDisplayedValue(key, row, value) + factoryPanelUnit(key, row).label();
+	}
+
+	default String promisedTranslationKey() {
+		return "gui.factory_panel.promised_items";
+	}
+
+	default ItemStack packagePreview(ItemStack packageStack) {
+		return packageStack;
+	}
+
 	default int factoryPanelMilestoneInterval(ItemStack normalizedKey) {
 		return 10;
 	}

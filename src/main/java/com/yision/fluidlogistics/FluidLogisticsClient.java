@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.Create;
 import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.contraptions.wrench.RadialWrenchMenu;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.api.packager.client.PackageResourceClient;
 import com.yision.fluidlogistics.client.event.FluidSlotClickHandler;
 import com.yision.fluidlogistics.content.equipment.handPointer.client.FrogportSelectionHandler;
@@ -15,6 +14,7 @@ import com.yision.fluidlogistics.content.fluids.copperBucket.client.CopperBucket
 import com.yision.fluidlogistics.content.fluids.copperBucket.client.CopperBucketSpriteSource;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.client.FactoryPanelFluidPreviewRenderer;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.client.ResourceFactoryGaugeScreen;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.client.FluidPackageClientRendering;
 import com.yision.fluidlogistics.content.schematics.client.FluidSchematicColors;
 import com.yision.fluidlogistics.content.schematics.client.FluidSchematicGuiGraphics;
@@ -67,9 +67,9 @@ import net.neoforged.neoforge.event.AddPackFindersEvent;
 public class FluidLogisticsClient {
 	public FluidLogisticsClient(ModContainer container) {
 		PackageResourceClient.registerStockKeeperAmountRenderer(
-			PackageResourceTypes.FLUID, FluidSlotAmountRenderer::renderInStockKeeper);
+			FluidPackageResourceType.FLUID, FluidSlotAmountRenderer::renderInStockKeeper);
 		PackageResourceClient.registerFactoryPanelPreviewRenderer(
-			PackageResourceTypes.FLUID, FactoryPanelFluidPreviewRenderer::render);
+			FluidPackageResourceType.FLUID, FactoryPanelFluidPreviewRenderer::render);
 		com.yision.fluidlogistics.api.factorygauge.client.FactoryGaugeClient.registerModels(
 			AllItems.FLUID_GAUGE_TYPE_ID,
 			com.yision.fluidlogistics.api.factorygauge.client.FactoryGaugeModelSet.fromRoot(

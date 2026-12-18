@@ -7,8 +7,8 @@ import org.jetbrains.annotations.ApiStatus;
 import com.simibubi.create.content.fluids.transfer.GenericItemEmptying;
 import com.simibubi.create.content.logistics.filter.FilterItem;
 import com.yision.fluidlogistics.api.factorygauge.FactoryGaugeFilterResolver;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.api.packager.PackageResources;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -31,7 +31,7 @@ public final class FluidContainerProbe implements FactoryGaugeFilterResolver {
 
 		if (PackageResources.findType(candidateCopy)
 			.map(type -> type.id()
-				.equals(PackageResourceTypes.FLUID))
+				.equals(FluidPackageResourceType.FLUID))
 			.orElse(false))
 			return Optional.of(candidateCopy.copyWithCount(1));
 
@@ -42,10 +42,10 @@ public final class FluidContainerProbe implements FactoryGaugeFilterResolver {
 		if (fluid.isEmpty())
 			return Optional.empty();
 
-		ItemStack key = PackageResourceTypes.createFluidKey(fluid.copyWithAmount(1));
+		ItemStack key = FluidPackageResourceType.createFluidKey(fluid.copyWithAmount(1));
 		return PackageResources.findType(key)
 			.filter(type -> type.id()
-				.equals(PackageResourceTypes.FLUID))
+				.equals(FluidPackageResourceType.FLUID))
 			.map(ignored -> key);
 	}
 }

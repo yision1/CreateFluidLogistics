@@ -11,7 +11,16 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 public interface ResourcePackager {
-	record Snapshot(@Nullable Object storageIdentity, InventorySummary resources) {
+	record Snapshot(@Nullable Object storageIdentity, @Nullable Object accessRange, InventorySummary resources,
+		boolean canSupply) {
+		public Snapshot(@Nullable Object storageIdentity, @Nullable Object accessRange, InventorySummary resources) {
+			this(storageIdentity, accessRange, resources, true);
+		}
+
+		public Snapshot(@Nullable Object storageIdentity, InventorySummary resources) {
+			this(storageIdentity, null, resources);
+		}
+
 		public Snapshot {
 			resources = Objects.requireNonNull(resources, "resources").copy();
 		}
@@ -31,6 +40,27 @@ public interface ResourcePackager {
 	ResourceLocation resourceTypeId();
 
 	Snapshot scan();
+
+	@Nullable
+	default Object scanRevision() {
+		return null;
+	}
+
+	default boolean isScanRevisionCurrent(Object revision) {
+		return false;
+	}
+
+	default boolean hasTarget() {
+		return true;
+	}
+
+	default boolean requiresStorageSettling() {
+		return true;
+	}
+
+	default boolean isInfiniteSource(ItemStack normalizedKey) {
+		return false;
+	}
 
 	int extract(ItemStack normalizedKey, int maxAmount, boolean simulate);
 
