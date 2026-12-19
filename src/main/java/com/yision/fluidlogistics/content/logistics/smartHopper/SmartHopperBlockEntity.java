@@ -79,6 +79,7 @@ public class SmartHopperBlockEntity extends SmartBlockEntity {
 	@Override
 	public void addBehaviours(List<BlockEntityBehaviour> behaviours) {
 		behaviours.add(tank = SmartFluidTankBehaviour.single(this, FLUID_CAPACITY));
+		behaviours.add(new DirectBeltInputBehaviour(this));
 		behaviours.add(filtering = new FilteringBehaviour(this,
 			new SmartHopperFilterSlotPositioning())
 			.withCallback($ -> notifyUpdate()));
