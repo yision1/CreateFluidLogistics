@@ -225,6 +225,7 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 	private void toggleEnhancementControls() {
 		behaviour.fluidlogistics$setEnhancementsVisible(!behaviour.fluidlogistics$enhancementsVisible());
 		sendIt();
+		setFocused(null);
 		init();
 	}
 
@@ -771,7 +772,10 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 			return true;
 		}
 
-		return super.mouseClicked(mouseX, mouseY, pButton);
+		boolean handled = super.mouseClicked(mouseX, mouseY, pButton);
+		if (getFocused() != null && !children().contains(getFocused()))
+			setFocused(null);
+		return handled;
 	}
 
 	@Nullable
