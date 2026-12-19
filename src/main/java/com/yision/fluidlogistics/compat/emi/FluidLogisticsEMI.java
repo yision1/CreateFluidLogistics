@@ -56,6 +56,6 @@ public class FluidLogisticsEMI implements EmiPlugin {
 			EmiFluidStackProvider.ResourceGaugeSetFilter.INSTANCE);
 		registry.addStackProvider(RedstoneRequesterScreen.class, EmiFluidStackProvider.RedstoneRequester.INSTANCE);
 		registry.addStackProvider(HandPointerFilterScreen.class, EmiFluidStackProvider.HandPointerFilter.INSTANCE);
-		registry.addStackProvider(StockKeeperRequestScreen.class, EmiFluidStackProvider.StockKeeper.INSTANCE);
+		registry.addStackProvider(StockKeeperRequestScreen.class, EmiFluidStackProvider::forStockKeeper);
 	}
 }

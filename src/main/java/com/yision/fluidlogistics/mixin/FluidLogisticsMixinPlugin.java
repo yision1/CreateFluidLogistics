@@ -12,6 +12,7 @@ public class FluidLogisticsMixinPlugin implements IMixinConfigPlugin {
 	private static final String JEI_RUNTIME_CLASS = "mezz.jei.api.runtime.IJeiRuntime";
 
 	private static final Set<String> JEI_ONLY_MIXINS = Set.of(
+		"com.yision.fluidlogistics.mixin.client.jei.StockKeeperGuiContainerHandlerMixin",
 		"com.yision.fluidlogistics.mixin.client.StockKeeperTransferHandlerMixin",
 		"com.yision.fluidlogistics.mixin.client.BasinCategoryMixin");
 

@@ -4,13 +4,14 @@ import com.simibubi.create.content.logistics.filter.AttributeFilterScreen;
 import com.simibubi.create.content.logistics.filter.FilterScreen;
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterScreen;
 import com.simibubi.create.content.logistics.stockTicker.StockKeeperRequestScreen;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.content.equipment.handPointer.filter.HandPointerFilterScreen;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 
 import dev.emi.emi.api.EmiStackProvider;
 import dev.emi.emi.api.neoforge.NeoForgeEmiStack;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.EmiStackInteraction;
+import net.createmod.catnip.data.Pair;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.renderer.Rect2i;
 import net.minecraft.world.inventory.Slot;
@@ -33,7 +34,7 @@ public final class EmiFluidStackProvider {
 				continue;
 			}
 			ItemStack ghost = slot.getItem();
-			FluidStack fluid = PackageResourceTypes.getFluid(ghost);
+			FluidStack fluid = FluidPackageResourceType.getFluid(ghost);
 			if (!fluid.isEmpty()) {
 				return new EmiStackInteraction(NeoForgeEmiStack.of(fluid), null, false);
 			}
@@ -91,30 +92,15 @@ public final class EmiFluidStackProvider {
 		}
 	}
 
-	public static class StockKeeper implements EmiStackProvider<StockKeeperRequestScreen> {
-		public static final StockKeeper INSTANCE = new StockKeeper();
-
-		@Override
-		public EmiStackInteraction getStackAt(StockKeeperRequestScreen containerScreen, int x, int y) {
-			return containerScreen.getHoveredIngredient(x, y)
-				.map(pair -> toInteraction(pair.getFirst()))
-				.orElse(EmiStackInteraction.EMPTY);
-		}
-
-		private static EmiStackInteraction toInteraction(Object ingredient) {
-			if (ingredient instanceof ItemStack stack) {
-				FluidStack fluid = PackageResourceTypes.getFluid(stack);
-				if (!fluid.isEmpty()) {
-					return new EmiStackInteraction(NeoForgeEmiStack.of(fluid), null, false);
-				}
-			}
-			if (ingredient instanceof ItemStack itemStack && !itemStack.isEmpty()) {
-				return new EmiStackInteraction(EmiStack.of(itemStack), null, false);
-			}
-			if (ingredient instanceof FluidStack fluidStack && !fluidStack.isEmpty()) {
-				return new EmiStackInteraction(NeoForgeEmiStack.of(fluidStack), null, false);
-			}
+	static EmiStackInteraction forStockKeeper(StockKeeperRequestScreen screen, int x, int y) {
+		ItemStack stack = screen.getHoveredIngredient(x, y)
+			.map(Pair::getFirst)
+			.orElse(ItemStack.EMPTY);
+		if (stack.isEmpty()) {
 			return EmiStackInteraction.EMPTY;
 		}
+		FluidStack fluid = FluidPackageResourceType.getFluid(stack);
+		EmiStack ingredient = fluid.isEmpty() ? EmiStack.of(stack) : NeoForgeEmiStack.of(fluid);
+		return new EmiStackInteraction(ingredient, null, false);
 	}
 }

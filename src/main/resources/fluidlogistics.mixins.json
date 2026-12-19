@@ -54,6 +54,7 @@
         "client.RedstoneRequesterScreenMixin",
         "client.PackagePortTargetSelectionHandlerMixin",
         "client.SchematicHandlerMixin",
+        "client.jei.StockKeeperGuiContainerHandlerMixin",
         "client.StockKeeperTransferHandlerMixin",
         "client.StockKeeperRequestScreenMixin",
         "client.TableClothBlockEntityMixin"

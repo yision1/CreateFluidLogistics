@@ -12,12 +12,12 @@ import com.simibubi.create.compat.jei.category.CreateRecipeCategory;
 import com.simibubi.create.compat.jei.category.ProcessingViaFanCategory;
 import com.simibubi.create.content.logistics.filter.AbstractFilterScreen;
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterScreen;
-import com.simibubi.create.content.logistics.stockTicker.StockKeeperRequestScreen;
 import com.simibubi.create.content.processing.basin.BasinRecipe;
 import com.yision.fluidlogistics.FluidLogistics;
 import com.yision.fluidlogistics.compat.CompatMods;
 import com.yision.fluidlogistics.content.equipment.handPointer.filter.HandPointerFilterScreen;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.client.ResourceFactoryGaugeSetFilterScreen;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidProxyRegistry;
 import com.yision.fluidlogistics.content.logistics.redstoneRequester.RedstoneRequesterAmountsAccess;
 import com.yision.fluidlogistics.content.processing.cooling.BulkCoolingRecipe;
@@ -69,6 +69,10 @@ public class FluidLogisticsJEI implements IModPlugin {
 		REDSTONE_REQUESTER_FLUID_HANDLER = new FluidGhostIngredientHandler<>(
 		(gui, slotIndex) -> ((RedstoneRequesterAmountsAccess) gui).fluidlogistics$getAmounts()
 			.set(slotIndex, FluidAmountHelper.DEFAULT_FLUID_REQUEST_AMOUNT));
+
+	public FluidLogisticsJEI() {
+		JeiResourceIngredients.registerHoverIngredient(FluidPackageResourceType.FLUID, FluidPackageResourceType::getFluid);
+	}
 
 	@Override
 	public ResourceLocation getPluginUid() {
@@ -134,7 +138,6 @@ public class FluidLogisticsJEI implements IModPlugin {
 			registration.addGhostIngredientHandler(HandPointerFilterScreen.class,
 				HandPointerFilterGhostHandler.INSTANCE);
 		}
-		registration.addGuiContainerHandler(StockKeeperRequestScreen.class, new StockKeeperRequestFluidGuiHandler());
 	}
 
 	@Override
