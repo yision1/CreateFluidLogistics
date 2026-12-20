@@ -59,20 +59,39 @@ public final class ResourceCraftingPackage {
 				PackageResource resource = resources.getFirst();
 				return PackageResources.createPackage(resource.key(), resource.amount());
 			}
-			ItemStack box = PackageItem.containing(slots);
-			writeResources(box, resources);
-			return box;
+			return tryWrite(PackageItem.containing(slots), resources);
 		} catch (IllegalArgumentException | UnsupportedOperationException exception) {
 			return ItemStack.EMPTY;
 		}
 	}
 
-	static void writeResources(ItemStack box, List<PackageResource> resources) {
-		Map<PackageResourceType, List<PackageResource>> byType = new LinkedHashMap<>();
-		for (PackageResource resource : resources) {
-			PackageResourceType type = PackageResources.get(resource.typeId()).orElseThrow();
-			byType.computeIfAbsent(type, ignored -> new ArrayList<>()).add(resource);
+	static ItemStack tryWrite(ItemStack box, List<PackageResource> additions) {
+		ItemStack candidate = box.copy();
+		var before = PackageResources.inspectPackage(box);
+		var expected = new PackageContentsSummary();
+		expected.add(before);
+		Map<PackageResourceType, List<PackageResource>> updates = new LinkedHashMap<>();
+		for (PackageResource addition : additions) {
+			var type = PackageResources.get(addition.typeId()).orElseThrow();
+			if (addition.amount() > type.remainingCombinedCapacity(box.copy(), addition.key())) {
+				return ItemStack.EMPTY;
+			}
+			var contents = updates.computeIfAbsent(type, ignored -> new ArrayList<>(before.resources().stream()
+				.filter(resource -> resource.typeId().equals(type.id())).toList()));
+			contents.add(addition);
+			expected.add(addition, 1);
 		}
-		byType.forEach((type, contents) -> type.setPackageResources(box, List.copyOf(contents)));
+		try {
+			updates.forEach((type, contents) -> type.setPackageResources(candidate, List.copyOf(contents)));
+			var after = PackageResources.inspectPackage(candidate);
+			for (var typeId : after.resources().stream().map(PackageResource::typeId).distinct().toList()) {
+				PackageResources.get(typeId).orElseThrow().validatePackage(candidate);
+			}
+			var actual = new PackageContentsSummary();
+			actual.add(after);
+			return expected.matches(actual) ? candidate : ItemStack.EMPTY;
+		} catch (IllegalArgumentException | UnsupportedOperationException rejected) {
+			return ItemStack.EMPTY;
+		}
 	}
 }

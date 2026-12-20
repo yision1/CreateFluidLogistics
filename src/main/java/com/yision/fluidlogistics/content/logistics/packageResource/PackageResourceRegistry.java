@@ -14,6 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Nullable;
 
 import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.logistics.BigItemStack;
@@ -38,6 +39,8 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 @ApiStatus.Internal
 public final class PackageResourceRegistry {
+	public static final PackageResourceRegistry INSTANCE = create();
+
 	private enum State {
 		OPEN,
 		BOOTSTRAPPING,
@@ -97,7 +100,8 @@ public final class PackageResourceRegistry {
 						"package resource type id changed during bootstrap: " + entry.getKey());
 				}
 				Objects.requireNonNull(type.display(), "display for " + id);
-				if (type.packageComponents().isEmpty() || type.packageComponents().contains(AllDataComponents.PACKAGE_CONTENTS)) {
+				if (type.packageComponents().isEmpty()
+					|| type.packageComponents().contains(AllDataComponents.PACKAGE_CONTENTS)) {
 					throw new IllegalStateException("resource type must declare its package payload components: " + id);
 				}
 				for (Item carrier : type.keyItems()) {
@@ -249,10 +253,21 @@ public final class PackageResourceRegistry {
 	}
 
 	public List<ItemStack> splitPackage(ItemStack packageStack) {
+		return splitForProcessing(packageStack).parts();
+	}
+
+	public record Split(List<ItemStack> parts, @Nullable PackageInspection unchanged) {
+	}
+
+	public Split splitForProcessing(ItemStack packageStack) {
+		return splitForProcessing(packageStack, null);
+	}
+
+	Split splitForProcessing(ItemStack packageStack, @Nullable PackageInspection known) {
 		ensureFrozen();
 		Objects.requireNonNull(packageStack, "packageStack");
 		if (!PackageItem.isPackage(packageStack)) {
-			return List.of();
+			return new Split(List.of(), null);
 		}
 		if (packageStack.getCount() != 1) {
 			throw new IllegalArgumentException("Split one package at a time");
@@ -262,10 +277,10 @@ public final class PackageResourceRegistry {
 		}
 		packageStack = PackageOrderNormalizer.normalizePackageOrder(packageStack);
 		validatePackage(packageStack);
-		PackageInspection inspection = analyzePackage(packageStack);
-		if (!inspection.hasResources() || inspection.canonical() && inspection.resources().stream().allMatch(
-			resource -> resource.amount() <= get(resource.typeId()).orElseThrow().maxPerPackage(resource.key()))) {
-			return List.of(packageStack.copyWithCount(1));
+		PackageInspection inspection = known != null && ItemStack.matches(known.packageStack(), packageStack)
+			? known : analyzePackage(packageStack);
+		if (!inspection.hasResources() || inspection.canonical() && fitsPackage(inspection.resources().getFirst())) {
+			return new Split(List.of(packageStack.copyWithCount(1)), inspection);
 		}
 
 		List<ItemStack> output = new ArrayList<>();
@@ -285,7 +300,11 @@ public final class PackageResourceRegistry {
 		}
 		output.addAll(createOrdinaryPackages(inspection.ordinaryItems()));
 		applyMetadata(packageStack, output);
-		return List.copyOf(output);
+		return new Split(List.copyOf(output), null);
+	}
+
+	private boolean fitsPackage(PackageResource resource) {
+		return resource.amount() <= get(resource.typeId()).orElseThrow().maxPerPackage(resource.key());
 	}
 
 	public PackageUnpackResult unpackPackageResult(PackageUnpackContext context, boolean simulate) {
@@ -469,11 +488,12 @@ public final class PackageResourceRegistry {
 				if (!resource.typeId().equals(type.id())) {
 					throw new IllegalStateException("invalid package resource for " + type.id());
 				}
-				resources.add(new PackageResource(type.id(), validateNormalizedKey(type, resource.key()), resource.amount()));
+				ItemStack key = validateNormalizedKey(type, resource.key());
+				resources.add(new PackageResource(type.id(), key, resource.amount()));
 			}
 		}
-		List<ItemStack> items = packageStack.getOrDefault(AllDataComponents.PACKAGE_CONTENTS, ItemContainerContents.EMPTY)
-			.nonEmptyStream().toList();
+		ItemContainerContents contents = packageStack.get(AllDataComponents.PACKAGE_CONTENTS);
+		List<ItemStack> items = contents == null ? List.of() : contents.nonEmptyStream().toList();
 		return new PackageInspection(packageStack, resources, items, isCanonical(packageStack, resources, items));
 	}
 
@@ -511,7 +531,7 @@ public final class PackageResourceRegistry {
 		int orderId;
 		do {
 			orderId = ThreadLocalRandom.current().nextInt();
-		} while (orderId == originalOrderId);
+		} while (orderId == -1 || orderId == originalOrderId);
 		for (int index = 0; index < output.size(); index++) {
 			ItemStack packageStack = output.get(index);
 			copyMetadata(input, packageStack);

@@ -3,7 +3,6 @@ package com.yision.fluidlogistics.content.logistics.packageResource;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,7 +23,6 @@ import com.yision.fluidlogistics.api.packager.PackageInspection;
 import com.yision.fluidlogistics.api.packager.PackageResource;
 import com.yision.fluidlogistics.api.packager.PackageResourceType;
 import com.yision.fluidlogistics.api.packager.PackageResources;
-import com.yision.fluidlogistics.datacomponent.PackageFluidContents;
 
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.util.RandomSource;
@@ -33,18 +31,38 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 public final class ResourceRepackagingPlan {
+	private final int orderId;
 	private final List<Group> groups = new ArrayList<>();
-	private final Contents expected = new Contents();
+	private final PackageContentsSummary expected = new PackageContentsSummary();
 	private final List<CraftingEntry> unfinishedCrafts = new ArrayList<>();
 	private PackageOrderWithCrafts context;
 
-	public ResourceRepackagingPlan(int orderId, List<PackageInspection> inspections) {
-		List<PackageInspection> sorted = new ArrayList<>(inspections);
-		sorted.sort(Comparator
-			.comparingInt((PackageInspection inspection) -> orderData(inspection).linkIndex())
-			.thenComparingInt(inspection -> orderData(inspection).fragmentIndex()));
+	@Nullable
+	public static ResourceRepackagingPlan prepare(int orderId, List<ItemStack> packages) {
+		List<Input> inputs = new ArrayList<>(packages.size());
+		boolean requiresRepack = false;
+		for (ItemStack stack : packages) {
+			PackageInspection inspection = PackageResources.inspectPackage(stack);
+			inputs.add(new Input(inspection, stack.get(AllDataComponents.PACKAGE_ORDER_DATA)));
+			if (!requiresRepack)
+				requiresRepack = inspection.hasResources() || hasResourceRecipe(stack);
+		}
+		return requiresRepack ? new ResourceRepackagingPlan(orderId, inputs) : null;
+	}
+
+	private static boolean hasResourceRecipe(ItemStack stack) {
+		PackageOrderWithCrafts context = PackageItem.getOrderContext(stack);
+		return context != null && context.orderedCrafts().stream()
+			.anyMatch(craft -> ResourceCraftingPackage.usesResourceAmounts(craft.pattern()));
+	}
+
+	private ResourceRepackagingPlan(int orderId, List<Input> sorted) {
+		this.orderId = orderId;
+		sorted.sort(Comparator.comparingInt((Input input) -> input.order().linkIndex())
+			.thenComparingInt(input -> input.order().fragmentIndex()));
 		Map<DataComponentPatch, List<PackageInspection>> inputs = new LinkedHashMap<>();
-		for (PackageInspection inspection : sorted) {
+		for (Input input : sorted) {
+			PackageInspection inspection = input.inspection();
 			expected.add(inspection);
 			ItemStack source = inspection.packageStack();
 			PackageOrderWithCrafts sourceContext = PackageOrderNormalizer.normalizeOrderContext(
@@ -55,14 +73,18 @@ public final class ResourceRepackagingPlan {
 				}
 				context = sourceContext;
 			}
-			List<ItemStack> split = PackageResources.splitPackage(source);
-			if (split.isEmpty()) {
+			var split = PackageResourceRegistry.INSTANCE.splitForProcessing(source, inspection);
+			if (split.unchanged() == inspection) {
+				addInput(inputs, split.parts().getFirst(), inspection);
+				continue;
+			}
+			if (split.parts().isEmpty()) {
 				throw new IllegalStateException("resource package split produced no output");
 			}
-			Contents before = new Contents();
+			PackageContentsSummary before = new PackageContentsSummary();
 			before.add(inspection);
-			Contents after = new Contents();
-			for (ItemStack box : split) {
+			PackageContentsSummary after = new PackageContentsSummary();
+			for (ItemStack box : split.parts()) {
 				if (!PackageItem.isPackage(box) || box.getCount() != 1) {
 					throw new IllegalStateException("resource package split produced an invalid package");
 				}
@@ -71,9 +93,7 @@ public final class ResourceRepackagingPlan {
 					throw new IllegalStateException("resource package split left a noncanonical payload");
 				}
 				after.add(result);
-				PackageResourceType type = result.hasResources()
-					? PackageResources.get(result.resources().getFirst().typeId()).orElseThrow() : null;
-				inputs.computeIfAbsent(metadataOf(box, type), ignored -> new ArrayList<>()).add(result);
+				addInput(inputs, box, result);
 			}
 			if (!before.matches(after)) {
 				throw new IllegalStateException("resource package split changed its contents");
@@ -103,18 +123,15 @@ public final class ResourceRepackagingPlan {
 				throw new IllegalArgumentException("empty crafting pattern");
 			}
 			ingredients.add(required);
+			remainingCrafts[index] = craft.count();
 			if (ResourceCraftingPackage.usesResourceAmounts(craft.pattern())) {
 				ItemStack box = ResourceCraftingPackage.tryCreate(craft.pattern().stacks());
-				if (box.isEmpty()) {
-					continue;
-				}
 				recipeBoxes.put(craft.pattern(), box);
 			}
-			remainingCrafts[index] = craft.count();
 		}
 
 		for (var input : inputs.entrySet()) {
-			InventorySummary available = new InventorySummary();
+			InventorySummary available = new OrdinaryItemSummary();
 			Map<PackageResourceKey, ResourceTotal> totals = new LinkedHashMap<>();
 			for (PackageInspection inspection : input.getValue()) {
 				inspection.ordinaryItems().forEach(available::add);
@@ -137,6 +154,11 @@ public final class ResourceRepackagingPlan {
 			List<CraftingEntry> groupCrafts = new ArrayList<>();
 			Map<PackageOrder, ItemStack> groupBoxes = new IdentityHashMap<>();
 			for (int index = 0; index < crafts.size(); index++) {
+				PackageOrder pattern = crafts.get(index).pattern();
+				ItemStack recipeBox = recipeBoxes.get(pattern);
+				if (recipeBox != null && recipeBox.isEmpty()) {
+					continue;
+				}
 				int count = remainingCrafts[index];
 				for (BigItemStack ingredient : ingredients.get(index).getStacks()) {
 					PackageResourceKey key = PackageResources.keyOf(ingredient.stack).orElse(null);
@@ -148,10 +170,9 @@ public final class ResourceRepackagingPlan {
 				if (count == 0) {
 					continue;
 				}
-				PackageOrder pattern = crafts.get(index).pattern();
 				groupCrafts.add(new CraftingEntry(pattern, count));
-				if (recipeBoxes.containsKey(pattern)) {
-					groupBoxes.put(pattern, recipeBoxes.get(pattern));
+				if (recipeBox != null) {
+					groupBoxes.put(pattern, recipeBox);
 				}
 				remainingCrafts[index] -= count;
 				for (BigItemStack item : ingredients.get(index).getStacks()) {
@@ -178,14 +199,21 @@ public final class ResourceRepackagingPlan {
 		}
 	}
 
+	public int orderId() {
+		return orderId;
+	}
+
 	public List<Group> groups() {
 		return groups;
 	}
 
-	public List<BigItemStack> finish(int orderId, List<BigItemStack> recipes, List<BigItemStack> remainder) {
+	public List<BigItemStack> finish(List<BigItemStack> recipes, List<BigItemStack> remainder) {
+		if (!unfinishedCrafts.isEmpty() && remainder.isEmpty()) {
+			throw new IllegalStateException("unfinished crafts have no remainder package");
+		}
 		PackageOrderWithCrafts remainderContext = context;
 		if (context != null && !context.orderedCrafts().isEmpty() && !remainder.isEmpty()) {
-			InventorySummary contents = new InventorySummary();
+			InventorySummary contents = new OrdinaryItemSummary();
 			for (BigItemStack entry : remainder) {
 				PackageInspection inspection = PackageResources.inspectPackage(entry.stack);
 				inspection.ordinaryItems().forEach(contents::add);
@@ -200,7 +228,7 @@ public final class ResourceRepackagingPlan {
 		}
 		List<BigItemStack> result = new ArrayList<>(recipes);
 		result.addAll(remainder);
-		Contents actual = new Contents();
+		PackageContentsSummary actual = new PackageContentsSummary();
 		for (BigItemStack entry : result) {
 			if (entry.count <= 0 || !PackageItem.isPackage(entry.stack) || entry.stack.getCount() != 1) {
 				throw new IllegalStateException("resource repack produced an invalid package");
@@ -216,47 +244,27 @@ public final class ResourceRepackagingPlan {
 	public static final class Group {
 		private final DataComponentPatch metadata;
 		private final List<ItemStack> packages = new ArrayList<>();
-		private final List<List<PackageResource>> resourcePackages = new ArrayList<>();
+		private final List<ResourceTotal> remainingResources;
 		private final Set<ItemStack> recipes = Collections.newSetFromMap(new IdentityHashMap<>());
 		private final Map<PackageOrder, ItemStack> recipeBoxes;
-		private int resourceIndex;
+		private final List<CraftingEntry> allocatedCrafts;
 
 		private Group(int orderId, DataComponentPatch metadata, List<PackageInspection> inputs,
 			Map<PackageResourceKey, ResourceTotal> totals, Map<PackageOrder, ItemStack> recipeBoxes,
 			PackageOrderWithCrafts context) {
+			allocatedCrafts = context.orderedCrafts();
 			this.metadata = metadata;
 			this.recipeBoxes = recipeBoxes;
 			for (PackageInspection input : inputs) {
+				if (input.hasResources() && !input.hasOrdinaryItems() && input != inputs.getLast())
+					continue;
 				ItemStack box = input.packageStack();
 				box.remove(AllDataComponents.PACKAGE_ORDER_DATA);
 				packages.add(box);
 			}
 			PackageItem.setOrder(packages.getLast(), orderId, 0, true, 0, true, context);
-			List<PackageResource> target = null;
-			int amount = 0;
-			int capacity = Integer.MAX_VALUE;
-			for (ResourceTotal total : totals.values()) {
-				PackageResource resource = total.resource();
-				int maximum = PackageResources.get(resource.typeId()).orElseThrow().maxPerPackage(resource.key());
-				if (maximum <= 0) {
-					throw new IllegalArgumentException("non-positive resource package capacity");
-				}
-				long remaining = total.amount();
-				while (remaining > 0) {
-					if (target == null || amount >= Math.min(capacity, maximum)
-						|| target.size() >= PackageFluidContents.MAX_FLUIDS) {
-						target = new ArrayList<>();
-						resourcePackages.add(target);
-						amount = 0;
-						capacity = maximum;
-					}
-					capacity = Math.min(capacity, maximum);
-					int transferred = (int) Math.min(remaining, capacity - amount);
-					target.add(new PackageResource(resource.typeId(), resource.key(), transferred));
-					amount += transferred;
-					remaining -= transferred;
-				}
-			}
+			remainingResources = new ArrayList<>(totals.values());
+			remainingResources.removeIf(total -> total.amount() == 0);
 		}
 
 		public List<ItemStack> packages() {
@@ -297,22 +305,77 @@ public final class ResourceRepackagingPlan {
 
 		public ItemStack packRemainingResources(ItemStack box) {
 			box.applyComponents(metadata);
-			if (resourceIndex < resourcePackages.size()) {
-				ResourceCraftingPackage.writeResources(box, resourcePackages.get(resourceIndex++));
+			return addRemainingResources(box, false);
+		}
+
+		private ItemStack addRemainingResources(ItemStack box, boolean emptyBox) {
+			PackageResource singleResource = null;
+			int added = 0;
+			var iterator = remainingResources.listIterator();
+			while (iterator.hasNext()) {
+				ResourceTotal total = iterator.next();
+				PackageResource resource = total.resource();
+				PackageResourceType type = PackageResources.get(resource.typeId()).orElseThrow();
+				int maximum = type.maxPerPackage(resource.key());
+				if (maximum <= 0) {
+					throw new IllegalArgumentException("non-positive package capacity for " + type.id());
+				}
+				int amount = (int) Math.min(total.amount(), Math.min(maximum, BigItemStack.INF));
+				int combined = Math.min(amount, type.remainingCombinedCapacity(box.copy(), resource.key()));
+				ItemStack candidate = ItemStack.EMPTY;
+				if (combined > 0 && !(emptyBox && added == 0 && !iterator.hasNext())) {
+					candidate = ResourceCraftingPackage.tryWrite(box,
+						List.of(new PackageResource(type.id(), resource.key(), combined)));
+				}
+				if (candidate.isEmpty()) {
+					if (!emptyBox || added != 0) {
+						continue;
+					}
+					box = PackageResources.createPackage(resource.key(), amount);
+					box.applyComponents(metadata);
+				} else {
+					box = candidate;
+					amount = combined;
+				}
+				if (total.amount() == amount) {
+					iterator.remove();
+				} else {
+					iterator.set(new ResourceTotal(resource, total.amount() - amount));
+				}
+				if (candidate.isEmpty()) {
+					return box;
+				}
+				added++;
+				if (emptyBox && added == 1) {
+					singleResource = new PackageResource(type.id(), resource.key(), amount);
+				}
+			}
+			if (emptyBox && added == 1) {
+				box = PackageResources.createPackage(singleResource.key(), singleResource.amount());
+				box.applyComponents(metadata);
 			}
 			return box;
 		}
 
 		public void appendRemaining(List<BigItemStack> output) {
-			while (resourceIndex < resourcePackages.size()) {
+			while (!remainingResources.isEmpty()) {
 				ItemStack box = PackageItem.containing(new ItemStackHandler(PackageItem.SLOTS));
-				output.add(new BigItemStack(packRemainingResources(box), 1));
+				box.applyComponents(metadata);
+				output.add(new BigItemStack(addRemainingResources(box, true), 1));
 			}
 		}
 
 		public void collect(List<BigItemStack> output, List<BigItemStack> recipeOutput, List<BigItemStack> remainder) {
+			int completed = 0;
 			for (BigItemStack entry : output) {
 				if (recipes.contains(entry.stack)) {
+					CraftingEntry expectedCraft = allocatedCrafts.get(completed++);
+					PackageOrderWithCrafts actual = PackageItem.getOrderContext(entry.stack);
+					if (entry.count != expectedCraft.count() || !PackageOrderWithCrafts.hasCraftingInformation(actual)
+						|| actual.orderedCrafts().getFirst().count() != 1
+						|| !actual.getCraftingInformation().equals(expectedCraft.pattern().stacks())) {
+						throw new IllegalStateException("generated package does not match its allocated recipe");
+					}
 					recipeOutput.add(entry);
 				} else {
 					if (entry.count != 1) {
@@ -320,6 +383,9 @@ public final class ResourceRepackagingPlan {
 					}
 					remainder.add(entry);
 				}
+			}
+			if (completed != allocatedCrafts.size()) {
+				throw new IllegalStateException("missing allocated recipe package");
 			}
 		}
 	}
@@ -335,37 +401,13 @@ public final class ResourceRepackagingPlan {
 				|| type != null && type.packageComponents().contains(component));
 	}
 
-	private static PackageOrderData orderData(PackageInspection inspection) {
-		return inspection.packageStack().get(AllDataComponents.PACKAGE_ORDER_DATA);
+	private record Input(PackageInspection inspection, PackageOrderData order) {
 	}
 
-	private static final class Contents {
-		private final Map<PackageResourceKey, Long> resources = new HashMap<>();
-		private final InventorySummary items = new InventorySummary();
-
-		private void add(PackageInspection inspection) {
-			add(inspection, 1);
-		}
-
-		private void add(PackageInspection inspection, int packageCount) {
-			for (PackageResource resource : inspection.resources()) {
-				PackageResourceKey key = PackageResources.keyOf(resource.key()).orElseThrow();
-				resources.merge(key, Math.multiplyExact((long) resource.amount(), packageCount), Math::addExact);
-			}
-			inspection.ordinaryItems().forEach(item ->
-				items.add(item, Math.multiplyExact(item.getCount(), packageCount)));
-		}
-
-		private boolean matches(Contents other) {
-			if (!resources.equals(other.resources) || items.getStacks().size() != other.items.getStacks().size()) {
-				return false;
-			}
-			for (BigItemStack stack : items.getStacks()) {
-				if (other.items.getCountOf(stack.stack) != stack.count) {
-					return false;
-				}
-			}
-			return true;
-		}
+	private static void addInput(Map<DataComponentPatch, List<PackageInspection>> inputs, ItemStack box,
+		PackageInspection inspection) {
+		PackageResourceType type = inspection.hasResources()
+			? PackageResources.get(inspection.resources().getFirst().typeId()).orElseThrow() : null;
+		inputs.computeIfAbsent(metadataOf(box, type), ignored -> new ArrayList<>()).add(inspection);
 	}
 }

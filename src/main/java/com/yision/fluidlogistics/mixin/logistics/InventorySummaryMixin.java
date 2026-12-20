@@ -6,6 +6,7 @@ import java.util.Map;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
@@ -17,6 +18,7 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.packager.InventorySummary;
 import com.yision.fluidlogistics.api.packager.PackageResources;
+import com.yision.fluidlogistics.content.logistics.packageResource.OrdinaryItemSummary;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -33,9 +35,14 @@ public abstract class InventorySummaryMixin {
 	@Shadow(remap = false)
 	private List<BigItemStack> stacksByCount;
 
+	@Unique
+	private boolean fluidlogistics$usesResourceKeys() {
+		return !((Object) this instanceof OrdinaryItemSummary) && PackageResources.isBootstrapped();
+	}
+
 	@Inject(method = "add(Lnet/minecraft/world/item/ItemStack;I)V", at = @At("HEAD"), cancellable = true, remap = false)
 	private void fluidlogistics$addResource(ItemStack stack, int count, CallbackInfo ci) {
-		if (count == 0 || !PackageResources.isBootstrapped()) {
+		if (count == 0 || !fluidlogistics$usesResourceKeys()) {
 			return;
 		}
 		if (PackageResources.findType(stack).isEmpty()) {
@@ -67,7 +74,7 @@ public abstract class InventorySummaryMixin {
 
 	@Inject(method = "getCountOf", at = @At("HEAD"), cancellable = true, remap = false)
 	private void fluidlogistics$getCountOfResource(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
-		if (!PackageResources.isBootstrapped()) {
+		if (!fluidlogistics$usesResourceKeys()) {
 			return;
 		}
 		var keyResult = PackageResources.normalizeKey(stack);
@@ -89,7 +96,7 @@ public abstract class InventorySummaryMixin {
 
 	@ModifyVariable(method = "erase", at = @At("HEAD"), argsOnly = true, remap = false)
 	private ItemStack fluidlogistics$normalizeErasedResource(ItemStack stack) {
-		if (!PackageResources.isBootstrapped()) {
+		if (!fluidlogistics$usesResourceKeys()) {
 			return stack;
 		}
 		var keyResult = PackageResources.normalizeKey(stack);
@@ -105,7 +112,7 @@ public abstract class InventorySummaryMixin {
 			+ "Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z"), remap = false)
 	private boolean fluidlogistics$matchErasedResource(ItemStack existing, ItemStack stack,
 		Operation<Boolean> original) {
-		if (PackageResources.isBootstrapped() && PackageResources.findType(stack).isPresent()) {
+		if (fluidlogistics$usesResourceKeys() && PackageResources.findType(stack).isPresent()) {
 			return PackageResources.sameResource(existing, stack);
 		}
 		return original.call(existing, stack);

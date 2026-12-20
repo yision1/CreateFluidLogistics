@@ -14,7 +14,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public final class PackageResources {
-	private static final PackageResourceRegistry REGISTRY = PackageResourceRegistry.create();
+	private static final PackageResourceRegistry REGISTRY = PackageResourceRegistry.INSTANCE;
 
 	private PackageResources() {
 		throw new AssertionError("This class should not be instantiated");

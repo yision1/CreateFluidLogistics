@@ -6,7 +6,9 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -16,6 +18,8 @@ import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.google.common.cache.Cache;
+import com.google.common.cache.CacheBuilder;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -27,8 +31,9 @@ import com.simibubi.create.content.logistics.packager.InventorySummary;
 import com.simibubi.create.content.logistics.packager.repackager.PackageRepackageHelper;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts;
 import com.simibubi.create.content.logistics.stockTicker.PackageOrderWithCrafts.CraftingEntry;
-import com.yision.fluidlogistics.api.packager.PackageInspection;
+import com.yision.fluidlogistics.FluidLogistics;
 import com.yision.fluidlogistics.api.packager.PackageResources;
+import com.yision.fluidlogistics.content.logistics.packageResource.OrdinaryItemSummary;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourceCraftingPackage;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourceRepackagingPlan;
 
@@ -39,7 +44,6 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 
 @Mixin(PackageRepackageHelper.class)
 public abstract class PackageRepackageHelperMixin {
-
 	@Shadow
 	protected Map<Integer, List<ItemStack>> collectedPackages;
 
@@ -47,11 +51,24 @@ public abstract class PackageRepackageHelperMixin {
 	public abstract List<BigItemStack> repack(int orderId, RandomSource random);
 
 	@Unique
-	private final Map<Integer, List<BigItemStack>> fluidlogistics$preparedOrders = new HashMap<>();
+	private Map<Integer, List<BigItemStack>> fluidlogistics$preparedOrders;
 	@Unique
-	private final Set<Integer> fluidlogistics$rejectedOrders = new HashSet<>();
+	@Nullable
+	private ResourceRepackagingPlan fluidlogistics$pendingPlan;
+	@Unique
+	private Set<Integer> fluidlogistics$rejectedOrders;
+	@Unique
+	private Cache<Integer, String> fluidlogistics$reportedFailures;
 	@Unique
 	private ResourceRepackagingPlan.Group fluidlogistics$group;
+
+	@Inject(method = "<init>", at = @At("RETURN"))
+	private void fluidlogistics$init(CallbackInfo ci) {
+		fluidlogistics$preparedOrders = new HashMap<>();
+		fluidlogistics$rejectedOrders = new HashSet<>();
+		fluidlogistics$reportedFailures = CacheBuilder.newBuilder()
+			.maximumSize(256).expireAfterAccess(10, TimeUnit.MINUTES).build();
+	}
 
 	@Inject(method = "clear", at = @At("RETURN"))
 	private void fluidlogistics$clear(CallbackInfo ci) {
@@ -86,12 +103,25 @@ public abstract class PackageRepackageHelperMixin {
 			return;
 		}
 		try {
-			if (collectedPackages.get(orderId).stream().map(PackageResources::inspectPackage)
-				.anyMatch(PackageRepackageHelperMixin::fluidlogistics$requiresResourceRepack)) {
-				fluidlogistics$preparedOrders.put(orderId, repack(orderId, RandomSource.create()));
+			ResourceRepackagingPlan plan = ResourceRepackagingPlan.prepare(orderId, collectedPackages.get(orderId));
+			if (plan != null) {
+				ResourceRepackagingPlan previous = fluidlogistics$pendingPlan;
+				fluidlogistics$pendingPlan = plan;
+				try {
+					fluidlogistics$preparedOrders.put(orderId, repack(orderId, RandomSource.create()));
+				} finally {
+					fluidlogistics$pendingPlan = previous;
+				}
 			}
+			fluidlogistics$reportedFailures.invalidate(orderId);
 		} catch (RuntimeException exception) {
 			fluidlogistics$rejectedOrders.add(orderId);
+			String reason = exception.toString();
+			if (!reason.equals(fluidlogistics$reportedFailures.getIfPresent(orderId))) {
+				fluidlogistics$reportedFailures.put(orderId, reason);
+				FluidLogistics.LOGGER.warn("Could not repackage order {} for address '{}': {}",
+					orderId, PackageItem.getAddress(box), reason, exception);
+			}
 			cir.setReturnValue(-1);
 		}
 	}
@@ -110,11 +140,14 @@ public abstract class PackageRepackageHelperMixin {
 			return original.call(orderId, random);
 		}
 		List<ItemStack> packages = collectedPackages.get(orderId);
-		List<PackageInspection> inspections = packages.stream().map(PackageResources::inspectPackage).toList();
-		if (inspections.stream().noneMatch(PackageRepackageHelperMixin::fluidlogistics$requiresResourceRepack)) {
-			return original.call(orderId, random);
+		ResourceRepackagingPlan plan = fluidlogistics$pendingPlan;
+		if (plan != null && plan.orderId() == orderId) {
+			fluidlogistics$pendingPlan = null;
+		} else {
+			plan = ResourceRepackagingPlan.prepare(orderId, packages);
+			if (plan == null)
+				return original.call(orderId, random);
 		}
-		ResourceRepackagingPlan plan = new ResourceRepackagingPlan(orderId, inspections);
 		ResourceRepackagingPlan.Group previousGroup = fluidlogistics$group;
 		List<BigItemStack> recipes = new ArrayList<>();
 		List<BigItemStack> remainder = new ArrayList<>();
@@ -124,18 +157,17 @@ public abstract class PackageRepackageHelperMixin {
 				collectedPackages.put(orderId, group.packages());
 				group.collect(original.call(orderId, random), recipes, remainder);
 			}
-			return plan.finish(orderId, recipes, remainder);
+			return plan.finish(recipes, remainder);
 		} finally {
 			collectedPackages.put(orderId, packages);
 			fluidlogistics$group = previousGroup;
 		}
 	}
 
-	@Unique
-	private static boolean fluidlogistics$requiresResourceRepack(PackageInspection inspection) {
-		PackageOrderWithCrafts context = PackageItem.getOrderContext(inspection.packageStack());
-		return inspection.hasResources() || context != null && context.orderedCrafts().stream()
-			.anyMatch(craft -> ResourceCraftingPackage.usesResourceAmounts(craft.pattern()));
+	@WrapOperation(method = "repack", at = @At(value = "NEW",
+		target = "com/simibubi/create/content/logistics/packager/InventorySummary"))
+	private InventorySummary fluidlogistics$countOrdinarySlots(Operation<InventorySummary> original) {
+		return new OrdinaryItemSummary();
 	}
 
 	@WrapMethod(method = "repackBasedOnRecipes")
