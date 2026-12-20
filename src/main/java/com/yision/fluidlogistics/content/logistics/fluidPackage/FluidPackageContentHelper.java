@@ -62,10 +62,6 @@ public final class FluidPackageContentHelper {
 			.nonEmptyItems().iterator().hasNext();
 	}
 
-	public static int getCapacity(ItemStack packageStack) {
-		return Math.max(Config.getFluidPerPackage(), getContainedFluid(packageStack).getAmount());
-	}
-
 	public static ItemStack createCanonicalPackage(FluidStack fluid) {
 		ItemStack packageStack = AllItems.createFluidPackage();
 		setCanonicalContents(packageStack, fluid);
@@ -76,7 +72,7 @@ public final class FluidPackageContentHelper {
 		if (packageStack == null || !PackageItem.isPackage(packageStack)) {
 			throw new IllegalArgumentException("Cannot replace invalid package contents");
 		}
-		int capacity = getCapacity(packageStack);
+		int capacity = Config.getFluidPerPackage();
 		if (fluid.isEmpty() || fluid.getAmount() > capacity) {
 			throw new IllegalArgumentException("fluid amount must be between 1 and " + capacity + " mB");
 		}

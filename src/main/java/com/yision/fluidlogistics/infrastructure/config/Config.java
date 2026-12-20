@@ -184,6 +184,7 @@ public class Config {
 	public static final ModConfigSpec.IntValue FLUID_PACKAGE_CAPACITY = BUILDER
 		.comment("Maximum fluid amount a fluid package can hold (in mB)")
 		.translation("fluidlogistics.configuration.fluidPackageCapacity")
+		.worldRestart()
 		.defineInRange("fluidPackageCapacity",
 			FLUID_PACKAGE_CAPACITY_DEFAULT,
 			FLUID_PACKAGE_CAPACITY_MIN,

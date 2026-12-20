@@ -31,8 +31,7 @@ public final class FluidPackageEntityFluidHandler implements IFluidHandler {
 
 	@Override
 	public int getTankCapacity(int tank) {
-		FluidStack fluid = getFluidInTank(tank);
-		return fluid.isEmpty() ? 0 : Math.max(Config.getFluidPerPackage(), fluid.getAmount());
+		return tank >= 0 && tank < getTanks() ? Config.getFluidPerPackage() : 0;
 	}
 
 	private List<FluidStack> fluids() {

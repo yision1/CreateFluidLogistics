@@ -1,8 +1,10 @@
 package com.yision.fluidlogistics.datacomponent;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import com.mojang.serialization.Codec;
+import com.yision.fluidlogistics.infrastructure.config.Config;
 
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -14,10 +16,18 @@ public record PackageFluidContents(List<FluidTankContent> tanks) {
 	public static final int MAX_FLUIDS = 10;
 
 	public PackageFluidContents {
-		tanks = List.copyOf(tanks);
-		if (tanks.stream().anyMatch(FluidTankContent::isEmpty)) {
-			throw new IllegalArgumentException("package fluid slots must not be empty");
+		int remaining = Config.getFluidPerPackage();
+		List<FluidTankContent> contents = new ArrayList<>(tanks.size());
+		for (FluidTankContent tank : tanks) {
+			if (tank.isEmpty())
+				throw new IllegalArgumentException("package fluid slots must not be empty");
+			if (remaining == 0)
+				continue;
+			int amount = Math.min(remaining, tank.getAmount());
+			contents.add(amount == tank.getAmount() ? tank : new FluidTankContent(tank.fluid().copyWithAmount(amount)));
+			remaining -= amount;
 		}
+		tanks = List.copyOf(contents);
 	}
 
 	public static final Codec<PackageFluidContents> CODEC = FluidTankContent.CODEC.listOf()
