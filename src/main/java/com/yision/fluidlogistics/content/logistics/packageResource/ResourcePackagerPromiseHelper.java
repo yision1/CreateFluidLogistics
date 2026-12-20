@@ -1,8 +1,6 @@
 package com.yision.fluidlogistics.content.logistics.packageResource;
 
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -18,53 +16,45 @@ import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBehaviour;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockEntity;
 import com.simibubi.create.content.logistics.packager.InventorySummary;
-import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
 import com.simibubi.create.content.logistics.packagerLink.LogisticsManager;
 import com.simibubi.create.content.logistics.packagerLink.PackagerLinkBlock;
 import com.simibubi.create.content.logistics.packagerLink.PackagerLinkBlockEntity;
 import com.simibubi.create.content.logistics.packagerLink.RequestPromiseQueue;
+import com.yision.fluidlogistics.api.packager.ResourcePackager;
 
 import net.createmod.catnip.data.Iterate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 @ApiStatus.Internal
 final class ResourcePackagerPromiseHelper {
-	private static final Cache<Object, Map<ResourceLocation, Cache<RequestPromiseQueue, ObservedSummary>>> SUMMARIES_BY_STORAGE = CacheBuilder
-		.newBuilder().weakKeys().build();
+	private static final Cache<ResourcePackagerInventoryIdentifier, Cache<RequestPromiseQueue, ObservedSummary>>
+		SUMMARIES_BY_STORAGE = CacheBuilder.newBuilder().weakKeys().build();
 
 	private ResourcePackagerPromiseHelper() {
 	}
 
 	public static void notifyNewArrivals(
-		PackagerBlockEntity packager,
-		ResourceLocation resourceType,
-		@Nullable Object storageIdentity,
+		ResourcePackager packager,
+		ResourcePackagerInventoryIdentifier inventory,
 		@Nullable InventorySummary before,
 		long beforeObservation,
 		long currentObservation,
-		InventorySummary after) {
-		Level level = packager.getLevel();
+		InventorySummary after, boolean canSupply) {
+		Level level = packager.owner().getLevel();
 		if (level == null || level.isClientSide) {
 			return;
 		}
 
-		Set<PromiseTarget> promiseTargets = findPromiseTargets(level, packager.getBlockPos());
+		Set<PromiseTarget> promiseTargets = findPromiseTargets(level, packager.owner().getBlockPos());
 		for (PromiseTarget target : promiseTargets) {
+			if (!canSupply && target.networkId() != null)
+				continue;
 			RequestPromiseQueue queue = target.queue();
-			InventorySummary queueBefore = storageIdentity == null
-				? before
-				: updateAndGetPrevious(
-					queue,
-					resourceType,
-					storageIdentity,
-					before,
-					beforeObservation,
-					after,
-					currentObservation);
+			InventorySummary queueBefore = updateAndGetPrevious(queue, inventory,
+				before, beforeObservation, after, currentObservation);
 			if (queueBefore == null) {
 				continue;
 			}
@@ -76,7 +66,8 @@ final class ResourcePackagerPromiseHelper {
 						invalidateNetworkSummaries(target.networkId());
 						summariesInvalidated = true;
 					}
-					queue.itemEnteredSystem(entry.stack, increase);
+					if (entry.count < BigItemStack.INF || !packager.isInfiniteSource(entry.stack))
+						queue.itemEnteredSystem(entry.stack, increase);
 				}
 			}
 		}
@@ -123,20 +114,16 @@ final class ResourcePackagerPromiseHelper {
 	@Nullable
 	private static synchronized InventorySummary updateAndGetPrevious(
 		RequestPromiseQueue queue,
-		ResourceLocation resourceType,
-		Object storageIdentity,
+		ResourcePackagerInventoryIdentifier inventory,
 		@Nullable InventorySummary fallback,
 		long fallbackObservation,
 		InventorySummary current,
 		long currentObservation) {
-		Map<ResourceLocation, Cache<RequestPromiseQueue, ObservedSummary>> summariesByType = SUMMARIES_BY_STORAGE
-			.getIfPresent(storageIdentity);
-		if (summariesByType == null) {
-			summariesByType = new HashMap<>();
-			SUMMARIES_BY_STORAGE.put(storageIdentity, summariesByType);
+		Cache<RequestPromiseQueue, ObservedSummary> summariesByQueue = SUMMARIES_BY_STORAGE.getIfPresent(inventory);
+		if (summariesByQueue == null) {
+			summariesByQueue = CacheBuilder.newBuilder().weakKeys().build();
+			SUMMARIES_BY_STORAGE.put(inventory, summariesByQueue);
 		}
-		Cache<RequestPromiseQueue, ObservedSummary> summariesByQueue = summariesByType.computeIfAbsent(
-			resourceType, ignored -> CacheBuilder.newBuilder().weakKeys().build());
 		ObservedSummary previous = summariesByQueue.getIfPresent(queue);
 		if (previous != null && previous.observation() >= currentObservation) {
 			return current;
@@ -147,25 +134,27 @@ final class ResourcePackagerPromiseHelper {
 		summariesByQueue.put(queue, new ObservedSummary(current, currentObservation));
 		if (fallback == null
 			|| previous == null
-			|| sameSummary(fallback, current)
-			|| fallbackObservation >= previous.observation()) {
+			|| fallbackObservation >= previous.observation()
+			|| (fallbackObservation == 0 && sameSummary(fallback, current))) {
 			return fallback;
 		}
 		return previous.summary();
 	}
 
-	private static boolean sameSummary(InventorySummary first, InventorySummary second) {
-		for (BigItemStack entry : first.getStacks()) {
-			if (first.getCountOf(entry.stack) != second.getCountOf(entry.stack)) {
-				return false;
+	static boolean sameSummary(InventorySummary first, InventorySummary second) {
+		if (first == second)
+			return true;
+		int entries = 0;
+		for (var group : first.getItemMap().values()) {
+			entries += group.size();
+			for (BigItemStack entry : group) {
+				if (entry.count != second.getCountOf(entry.stack))
+					return false;
 			}
 		}
-		for (BigItemStack entry : second.getStacks()) {
-			if (first.getCountOf(entry.stack) != second.getCountOf(entry.stack)) {
-				return false;
-			}
-		}
-		return true;
+		for (var group : second.getItemMap().values())
+			entries -= group.size();
+		return entries == 0;
 	}
 
 	private record ObservedSummary(InventorySummary summary, long observation) {

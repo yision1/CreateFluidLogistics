@@ -13,7 +13,7 @@ import com.simibubi.create.api.packager.InventoryIdentifier;
 import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
 import com.simibubi.create.content.logistics.packagerLink.LogisticsManager;
 import com.yision.fluidlogistics.api.packager.ResourcePackagers;
-import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePackagerInventoryIdentifier;
+import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePackagerEngine;
 
 @Mixin(LogisticsManager.class)
 public abstract class LogisticsManagerMixin {
@@ -26,9 +26,7 @@ public abstract class LogisticsManagerMixin {
 	private static void fluidlogistics$identifyResourcePackagerInventory(
 		LogisticallyLinkedBehaviour link,
 		CallbackInfoReturnable<InventoryIdentifier> cir) {
-		ResourcePackagers.fromLink(link)
-			.map(ResourcePackagers::storageIdentity)
-			.map(ResourcePackagerInventoryIdentifier::new)
-			.ifPresent(cir::setReturnValue);
+		ResourcePackagers.fromLink(link).ifPresent(packager ->
+			cir.setReturnValue(ResourcePackagerEngine.inventoryIdentifier(packager)));
 	}
 }

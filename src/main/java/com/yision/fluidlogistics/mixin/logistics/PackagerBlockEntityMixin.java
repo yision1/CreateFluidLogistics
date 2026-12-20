@@ -26,8 +26,11 @@ import com.yision.fluidlogistics.api.packager.ResourcePackagers;
 import com.yision.fluidlogistics.content.logistics.fluidPackager.PackagerGoggleInfo;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePackagerEngine;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePackagerInventoryIdentifier;
+import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePackagerRuntime;
+import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePackagerRuntimeAccess;
 import com.yision.fluidlogistics.util.IPackagerOverrideData;
 
+import net.createmod.catnip.codecs.CatnipCodecUtils;
 import net.createmod.catnip.data.Iterate;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -41,7 +44,16 @@ import net.minecraft.world.level.block.entity.SignText;
 import net.minecraft.world.level.block.state.BlockState;
 
 @Mixin(PackagerBlockEntity.class)
-public class PackagerBlockEntityMixin implements IPackagerOverrideData, IHaveGoggleInformation {
+public abstract class PackagerBlockEntityMixin
+	implements ResourcePackagerRuntimeAccess, IPackagerOverrideData, IHaveGoggleInformation {
+	@Unique
+	private static final String fluidlogistics$MANUAL_OVERRIDE_LOCKED = "FluidLogisticsManualOverrideLocked";
+	@Unique
+	private static final String fluidlogistics$CLIPBOARD_ADDRESS = "FluidLogisticsClipboardAddress";
+	@Unique
+	private static final String fluidlogistics$QUEUED_PACKAGE_COUNT = "FluidLogisticsQueuedPackageCount";
+	@Unique
+	private static final String fluidlogistics$LAST_SUMMARY = "LastSummary";
 
 	@Shadow
 	private InventorySummary availableItems;
@@ -53,28 +65,61 @@ public class PackagerBlockEntityMixin implements IPackagerOverrideData, IHaveGog
 	@Unique
 	private int fluidlogistics$queuedPackageCount;
 
+	@Unique
+	private ResourcePackagerRuntime fluidlogistics$resourceRuntime;
+
+	@Override
+	@Nullable
+	public ResourcePackagerRuntime fluidlogistics$getResourceRuntime() {
+		return fluidlogistics$resourceRuntime;
+	}
+
+	@Override
+	public ResourcePackagerRuntime fluidlogistics$bindResourceRuntime(ResourcePackager packager) {
+		if (fluidlogistics$resourceRuntime == null)
+			fluidlogistics$resourceRuntime = new ResourcePackagerRuntime(packager);
+		else
+			fluidlogistics$resourceRuntime.checkBinding(packager);
+		return fluidlogistics$resourceRuntime;
+	}
+
+	@Override
+	public void fluidlogistics$setResourceSummary(@Nullable InventorySummary summary) {
+		availableItems = summary;
+	}
+
+	@Unique
+	@Nullable
+	private ResourcePackager fluidlogistics$resourcePackager() {
+		return ResourcePackagers.ownerOf((PackagerBlockEntity) (Object) this).orElse(null);
+	}
+
+	@Inject(method = "invalidate", at = @At("HEAD"))
+	private void fluidlogistics$detachStorage(CallbackInfo ci) {
+		if (fluidlogistics$resourceRuntime != null)
+			fluidlogistics$resourceRuntime.detach();
+	}
+
 	@Inject(method = "unwrapBox", at = @At("HEAD"), cancellable = true)
 	private void fluidlogistics$unpackResourcePackage(ItemStack box, boolean simulate,
 		CallbackInfoReturnable<Boolean> cir) {
-		if (!PackageResources.isBootstrapped()
-			|| !PackageResources.inspectPackage(box).hasResources()) {
+		if (!PackageResources.isBootstrapped())
 			return;
-		}
-		PackagerBlockEntity owner = (PackagerBlockEntity) (Object) this;
-		ResourcePackager packager = ResourcePackagers.ownerOf(owner).orElse(null);
-		cir.setReturnValue(packager != null && ResourcePackagers.unpack(packager, box, simulate));
+		var inspection = PackageResources.inspectPackage(box);
+		if (!inspection.hasResources())
+			return;
+		ResourcePackager packager = fluidlogistics$resourcePackager();
+		cir.setReturnValue(packager != null
+			&& ResourcePackagerEngine.unpackFromCreate(packager, box, simulate, inspection));
 	}
 
-	@Inject(method = "getAvailableItems()Lcom/simibubi/create/content/logistics/packager/InventorySummary;", at = @At("HEAD"), cancellable = true)
+	@Inject(method = "getAvailableItems()Lcom/simibubi/create/content/logistics/packager/InventorySummary;",
+		at = @At("HEAD"), cancellable = true)
 	private void fluidlogistics$getAvailableResources(CallbackInfoReturnable<InventorySummary> cir) {
-		ResourcePackager packager = ResourcePackagers
-			.ownerOf((PackagerBlockEntity) (Object) this)
-			.orElse(null);
+		ResourcePackager packager = fluidlogistics$resourcePackager();
 		if (packager == null) {
 			return;
 		}
-		InventorySummary lastKnown = ResourcePackagerEngine.getLastKnownResources(packager, availableItems);
-		availableItems = lastKnown.copy();
 		cir.setReturnValue(ResourcePackagerEngine.getAvailableResources(packager));
 	}
 
@@ -85,9 +130,7 @@ public class PackagerBlockEntityMixin implements IPackagerOverrideData, IHaveGog
 			|| !(inventory.identifier() instanceof ResourcePackagerInventoryIdentifier identifier)) {
 			return;
 		}
-		ResourcePackager packager = ResourcePackagers
-			.ownerOf((PackagerBlockEntity) (Object) this)
-			.orElse(null);
+		ResourcePackager packager = fluidlogistics$resourcePackager();
 		if (packager == null) {
 			return;
 		}
@@ -95,12 +138,19 @@ public class PackagerBlockEntityMixin implements IPackagerOverrideData, IHaveGog
 		cir.setReturnValue(storageIdentity != null && identifier.matches(storageIdentity));
 	}
 
+	@Inject(method = "triggerStockCheck", at = @At("HEAD"), cancellable = true)
+	private void fluidlogistics$refreshResourceStock(CallbackInfo ci) {
+		ResourcePackager packager = fluidlogistics$resourcePackager();
+		if (packager != null) {
+			ResourcePackagers.triggerStockCheck(packager);
+			ci.cancel();
+		}
+	}
+
 	@Inject(method = "attemptToSend", at = @At("HEAD"), cancellable = true)
 	private void fluidlogistics$sendResourcePackage(
 		List<PackagingRequest> queuedRequests, CallbackInfo ci) {
-		ResourcePackager packager = ResourcePackagers
-			.ownerOf((PackagerBlockEntity) (Object) this)
-			.orElse(null);
+		ResourcePackager packager = fluidlogistics$resourcePackager();
 		if (packager == null) {
 			return;
 		}
@@ -108,27 +158,28 @@ public class PackagerBlockEntityMixin implements IPackagerOverrideData, IHaveGog
 		ci.cancel();
 	}
 
-	@Inject(method = "write", at = @At("RETURN"))
+	@Inject(method = "write", at = @At("HEAD"))
 	private void fluidlogistics$writeOverrideData(CompoundTag compound, HolderLookup.Provider registries,
 		boolean clientPacket, CallbackInfo ci) {
-		compound.putBoolean("FluidLogisticsManualOverrideLocked", fluidlogistics$manualOverrideLocked);
-		compound.putString("FluidLogisticsClipboardAddress", fluidlogistics$clipboardAddress);
-		compound.putInt("FluidLogisticsQueuedPackageCount",
+		compound.putBoolean(fluidlogistics$MANUAL_OVERRIDE_LOCKED, fluidlogistics$manualOverrideLocked);
+		compound.putString(fluidlogistics$CLIPBOARD_ADDRESS, fluidlogistics$clipboardAddress);
+		compound.putInt(fluidlogistics$QUEUED_PACKAGE_COUNT,
 			fluidlogistics$countQueuedPackages((PackagerBlockEntity) (Object) this));
 	}
 
 	@Inject(method = "read", at = @At("RETURN"))
 	private void fluidlogistics$readOverrideData(CompoundTag compound, HolderLookup.Provider registries,
 		boolean clientPacket, CallbackInfo ci) {
-		fluidlogistics$manualOverrideLocked = compound.getBoolean("FluidLogisticsManualOverrideLocked");
-		fluidlogistics$clipboardAddress = compound.getString("FluidLogisticsClipboardAddress");
-		fluidlogistics$queuedPackageCount = compound.getInt("FluidLogisticsQueuedPackageCount");
+		fluidlogistics$manualOverrideLocked = compound.getBoolean(fluidlogistics$MANUAL_OVERRIDE_LOCKED);
+		fluidlogistics$clipboardAddress = compound.getString(fluidlogistics$CLIPBOARD_ADDRESS);
+		fluidlogistics$queuedPackageCount = compound.getInt(fluidlogistics$QUEUED_PACKAGE_COUNT);
 		if (!clientPacket) {
-			ResourcePackager packager = ResourcePackagers
-				.ownerOf((PackagerBlockEntity) (Object) this)
-				.orElse(null);
+			ResourcePackager packager = fluidlogistics$resourcePackager();
 			if (packager != null) {
-				ResourcePackagerEngine.restoreAvailableResources(packager, availableItems);
+				InventorySummary summary = compound.contains(fluidlogistics$LAST_SUMMARY)
+					? CatnipCodecUtils.decodeOrNull(InventorySummary.CODEC, registries,
+						compound.get(fluidlogistics$LAST_SUMMARY)) : null;
+				ResourcePackagerEngine.restoreAvailableResources(packager, summary);
 			}
 		}
 	}
