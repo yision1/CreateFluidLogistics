@@ -77,6 +77,15 @@ public abstract class InventorySummaryMixin {
 		if (!fluidlogistics$usesResourceKeys()) {
 			return;
 		}
+		List<BigItemStack> directStacks = items.get(stack.getItem());
+		if (directStacks != null) {
+			for (BigItemStack entry : directStacks) {
+				if (ItemStack.isSameItemSameComponents(entry.stack, stack)) {
+					cir.setReturnValue(entry.count);
+					return;
+				}
+			}
+		}
 		var keyResult = PackageResources.normalizeKey(stack);
 		if (keyResult.isEmpty()) {
 			return;
@@ -86,7 +95,7 @@ public abstract class InventorySummaryMixin {
 		long count = 0;
 		if (stacks != null) {
 			for (BigItemStack entry : stacks) {
-				if (PackageResources.sameResource(entry.stack, key)) {
+				if (PackageResources.sameNormalizedResource(entry.stack, key)) {
 					count += entry.count;
 				}
 			}
