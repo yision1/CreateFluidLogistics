@@ -30,12 +30,14 @@ import net.minecraft.core.BlockPos;
 public class ChainConveyorVisualMixin {
 
 	@Unique
+	private VisualizationContext fluidlogistics$context;
+	@Unique
 	private FluidPackageContentsVisual fluidlogistics$fluidVisual;
 
 	@Inject(method = "<init>", at = @At("RETURN"))
 	private void fluidlogistics$ctor(VisualizationContext context, ChainConveyorBlockEntity blockEntity,
 		float partialTick, CallbackInfo ci) {
-		fluidlogistics$fluidVisual = new FluidPackageContentsVisual(context);
+		fluidlogistics$context = context;
 	}
 
 	@Inject(method = "beginFrame", at = @At("HEAD"))
@@ -62,7 +64,13 @@ public class ChainConveyorVisualMixin {
 		fluidlogistics$fluidVisual.end();
 	}
 
-	@WrapOperation(method = "beginFrame", at = @At(value = "INVOKE", target = "Lcom/simibubi/create/content/kinetics/chainConveyor/ChainConveyorVisual;setupBoxVisual(Lcom/simibubi/create/content/kinetics/chainConveyor/ChainConveyorBlockEntity;Lcom/simibubi/create/content/kinetics/chainConveyor/ChainConveyorPackage;F)V"), slice = @Slice(from = @At(value = "FIELD", target = "Lcom/simibubi/create/content/kinetics/chainConveyor/ChainConveyorBlockEntity;travellingPackages:Ljava/util/Map;")))
+	@WrapOperation(method = "beginFrame", at = @At(value = "INVOKE",
+		target = "Lcom/simibubi/create/content/kinetics/chainConveyor/ChainConveyorVisual;setupBoxVisual("
+			+ "Lcom/simibubi/create/content/kinetics/chainConveyor/ChainConveyorBlockEntity;"
+			+ "Lcom/simibubi/create/content/kinetics/chainConveyor/ChainConveyorPackage;F)V"),
+		slice = @Slice(from = @At(value = "FIELD",
+			target = "Lcom/simibubi/create/content/kinetics/chainConveyor/ChainConveyorBlockEntity;"
+				+ "travellingPackages:Ljava/util/Map;")))
 	private void fluidlogistics$skipPhantomTravellingBoxVisual(ChainConveyorVisual instance,
 		ChainConveyorBlockEntity be, ChainConveyorPackage box,
 		float partialTicks, Operation<Void> original,
@@ -73,18 +81,20 @@ public class ChainConveyorVisualMixin {
 		original.call(instance, be, box, partialTicks);
 	}
 
-	@WrapOperation(method = "setupBoxVisual", at = @At(value = "INVOKE", target = "Ldev/engine_room/flywheel/lib/instance/TransformedInstance;setChanged()V"))
+	@WrapOperation(method = "setupBoxVisual", at = @At(value = "INVOKE",
+		target = "Ldev/engine_room/flywheel/lib/instance/TransformedInstance;setChanged()V"))
 	private void fluidlogistics$setupFluidVisual(TransformedInstance instance, Operation<Void> original,
 		@Local(name = "boxBuffer") TransformedInstance boxBuffer,
 		@Local(argsOnly = true) ChainConveyorPackage box,
 		@Local(name = "light") int light) {
 		original.call(instance);
-		if (instance != boxBuffer || fluidlogistics$fluidVisual == null
-			|| !(box.item.getItem() instanceof FluidPackageItem)) {
+		if (instance != boxBuffer || !(box.item.getItem() instanceof FluidPackageItem))
 			return;
-		}
-
-		fluidlogistics$fluidVisual.update(FluidPackageItemRenderer.getFluidDisplayData(box.item, -1),
-			boxBuffer.pose, light);
+		var data = FluidPackageItemRenderer.getFluidDisplayData(box.item, -1);
+		if (data == null)
+			return;
+		if (fluidlogistics$fluidVisual == null)
+			fluidlogistics$fluidVisual = new FluidPackageContentsVisual(fluidlogistics$context);
+		fluidlogistics$fluidVisual.update(data, boxBuffer.pose, light);
 	}
 }

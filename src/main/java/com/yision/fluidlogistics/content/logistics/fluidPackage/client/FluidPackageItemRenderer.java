@@ -98,23 +98,15 @@ public class FluidPackageItemRenderer extends CustomRenderedItemModelRenderer {
 		if (!FluidPackageItem.rendersFluidContents(box))
 			return null;
 
-		List<FluidStack> fluids = getContainedFluids(box);
-		if (fluids.isEmpty())
+		var tanks = FluidPackageContentHelper.getTanks(box);
+		if (tanks.isEmpty())
 			return null;
-
-		float totalFluid = 0;
-		for (FluidStack fluid : fluids) {
-			totalFluid += fluid.getAmount();
-		}
-
-		if (totalFluid <= 0)
-			return null;
-
 		if (fluidLevel < 0) {
-			fluidLevel = totalFluid;
+			fluidLevel = 0;
+			for (int i = 0; i < tanks.size(); i++)
+				fluidLevel += tanks.get(i).getAmount();
 		}
-
-		FluidStack primaryFluid = fluids.get(0);
+		FluidStack primaryFluid = tanks.getFirst().fluid();
 
 		float fillFactor = Mth.clamp(fluidLevel / Config.getFluidPerPackage(), 0f, 1f);
 		float renderedHeight = FLUID_HEIGHT * fillFactor;
@@ -139,8 +131,8 @@ public class FluidPackageItemRenderer extends CustomRenderedItemModelRenderer {
 	}
 
 	public static FluidStack getPrimaryContainedFluid(ItemStack box) {
-		List<FluidStack> fluids = getContainedFluids(box);
-		return fluids.isEmpty() ? FluidStack.EMPTY : fluids.get(0);
+		var tanks = FluidPackageContentHelper.getTanks(box);
+		return tanks.isEmpty() ? FluidStack.EMPTY : tanks.getFirst().fluid();
 	}
 
 	public static List<FluidStack> getContainedFluids(ItemStack box) {

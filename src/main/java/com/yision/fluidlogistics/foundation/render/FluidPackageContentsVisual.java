@@ -1,10 +1,10 @@
 package com.yision.fluidlogistics.foundation.render;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import org.joml.Matrix4fc;
 
@@ -24,10 +24,10 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 
 public class FluidPackageContentsVisual {
+	private static final Direction[] SIDES = Arrays.copyOfRange(Iterate.directions, 1, Iterate.directions.length);
 	private final VisualizationContext context;
-	private final Map<FluidPackageFluidMesh, InstanceRecycler<TransformedInstance>> surfaces = new HashMap<>();
-	private final Set<FluidPackageFluidMesh> usedSurfaces = new HashSet<>();
-	private final Direction[] sides = Arrays.copyOfRange(Iterate.directions, 1, Iterate.directions.length);
+	private final Map<SurfaceKey, SurfaceGroup> surfaces = new HashMap<>();
+	private SurfaceGroup lastGroup;
 
 	public FluidPackageContentsVisual(VisualizationContext context) {
 		this.context = context;
@@ -47,39 +47,70 @@ public class FluidPackageContentsVisual {
 			Math.max(LightTexture.block(light), fluidStack.getFluidType().getLightLevel(fluidStack)),
 			LightTexture.sky(light));
 
-		for (Direction side : sides) {
-			Direction renderedSide = data.gas() && side == Direction.UP ? Direction.DOWN : side;
-			var mesh = new FluidPackageFluidMesh(stillTexture, renderedSide, data.minY(), data.maxY());
-			usedSurfaces.add(mesh);
-			TransformedInstance buffer = surfaces.computeIfAbsent(mesh, key -> {
-				var instancer = context.instancerProvider().instancer(InstanceTypes.TRANSFORMED, key.model());
-				return new InstanceRecycler<>(instancer::createInstance);
-			}).get();
+		SurfaceGroup group = lastGroup;
+		if (group == null || !group.key.matches(stillTexture, data)) {
+			SurfaceKey key = new SurfaceKey(stillTexture, data.minY(), data.maxY(), data.gas());
+			group = surfaces.computeIfAbsent(key, this::createGroup);
+			lastGroup = group;
+		}
+		group.used = true;
+		for (int i = 0; i < group.faces.size(); i++) {
+			TransformedInstance buffer = group.faces.get(i).get();
 			buffer.setTransform(pose);
 			buffer.colorArgb(color).light(fluidLight);
 			buffer.setChanged();
 		}
 	}
 
+	private SurfaceGroup createGroup(SurfaceKey key) {
+		SurfaceGroup group = new SurfaceGroup(key);
+		for (Direction side : SIDES) {
+			Direction renderedSide = key.gas && side == Direction.UP ? Direction.DOWN : side;
+			var mesh = new FluidPackageFluidMesh(key.texture, renderedSide, key.minY, key.maxY);
+			var instancer = context.instancerProvider().instancer(InstanceTypes.TRANSFORMED, mesh.model());
+			group.faces.add(new InstanceRecycler<>(instancer::createInstance));
+		}
+		return group;
+	}
+
 	public void begin() {
-		usedSurfaces.clear();
-		surfaces.values().forEach(InstanceRecycler::resetCount);
+		surfaces.values().forEach(group -> {
+			group.used = false;
+			group.faces.forEach(InstanceRecycler::resetCount);
+		});
 	}
 
 	public void end() {
-		surfaces.entrySet().removeIf(entry -> {
-			if (!usedSurfaces.contains(entry.getKey())) {
-				entry.getValue().delete();
-				return true;
-			}
-			entry.getValue().discardExtra();
-			return false;
+		if (lastGroup != null && !lastGroup.used)
+			lastGroup = null;
+		surfaces.values().removeIf(group -> {
+			if (group.used)
+				group.faces.forEach(InstanceRecycler::discardExtra);
+			else
+				group.faces.forEach(InstanceRecycler::delete);
+			return !group.used;
 		});
 	}
 
 	public void delete() {
-		surfaces.values().forEach(InstanceRecycler::delete);
+		lastGroup = null;
+		surfaces.values().forEach(group -> group.faces.forEach(InstanceRecycler::delete));
 		surfaces.clear();
-		usedSurfaces.clear();
+	}
+
+	private record SurfaceKey(TextureAtlasSprite texture, float minY, float maxY, boolean gas) {
+		boolean matches(TextureAtlasSprite sprite, FluidDisplayData data) {
+			return texture == sprite && minY == data.minY() && maxY == data.maxY() && gas == data.gas();
+		}
+	}
+
+	private static class SurfaceGroup {
+		final SurfaceKey key;
+		final List<InstanceRecycler<TransformedInstance>> faces = new ArrayList<>(SIDES.length);
+		boolean used;
+
+		SurfaceGroup(SurfaceKey key) {
+			this.key = key;
+		}
 	}
 }
