@@ -131,7 +131,7 @@ public final class FluidPackageResourceType {
 			boolean hasSlot = contents.tanks().size() < PackageFluidContents.MAX_FLUIDS;
 			for (FluidTankContent tank : contents.tanks()) {
 				capacity -= tank.getAmount();
-				hasSlot |= FluidStack.isSameFluidSameComponents(tank.fluid(), fluid);
+				hasSlot |= tank.matches(fluid);
 			}
 			return hasSlot ? capacity : 0;
 		}

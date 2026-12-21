@@ -1,7 +1,5 @@
 package com.yision.fluidlogistics.content.logistics.fluidPackage;
 
-import java.util.List;
-
 import com.simibubi.create.content.logistics.box.PackageEntity;
 import com.yision.fluidlogistics.infrastructure.config.Config;
 
@@ -17,25 +15,17 @@ public final class FluidPackageEntityFluidHandler implements IFluidHandler {
 
 	@Override
 	public int getTanks() {
-		return fluids().size();
+		return FluidPackageContentHelper.getTanks(entity.getBox()).size();
 	}
 
 	@Override
 	public FluidStack getFluidInTank(int tank) {
-		List<FluidStack> fluids = fluids();
-		if (tank < 0 || tank >= fluids.size()) {
-			return FluidStack.EMPTY;
-		}
-		return fluids.get(tank);
+		return FluidPackageContentHelper.getFluidInTank(entity.getBox(), tank);
 	}
 
 	@Override
 	public int getTankCapacity(int tank) {
 		return tank >= 0 && tank < getTanks() ? Config.getFluidPerPackage() : 0;
-	}
-
-	private List<FluidStack> fluids() {
-		return FluidPackageContentHelper.getContainedFluids(entity.getBox());
 	}
 
 	@Override

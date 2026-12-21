@@ -1,7 +1,5 @@
 package com.yision.fluidlogistics.content.logistics.fluidPackage;
 
-import java.util.List;
-
 import com.yision.fluidlogistics.infrastructure.config.Config;
 
 import net.minecraft.world.item.ItemStack;
@@ -23,16 +21,12 @@ public class FluidPackageFluidHandler implements IFluidHandlerItem {
 
 	@Override
 	public int getTanks() {
-		return FluidPackageContentHelper.getContainedFluids(container).size();
+		return FluidPackageContentHelper.getTanks(container).size();
 	}
 
 	@Override
 	public FluidStack getFluidInTank(int tank) {
-		List<FluidStack> fluids = FluidPackageContentHelper.getContainedFluids(container);
-		if (tank < 0 || tank >= fluids.size()) {
-			return FluidStack.EMPTY;
-		}
-		return fluids.get(tank);
+		return FluidPackageContentHelper.getFluidInTank(container, tank);
 	}
 
 	@Override
@@ -50,13 +44,7 @@ public class FluidPackageFluidHandler implements IFluidHandlerItem {
 		if (maxDrain < FluidPackageContentHelper.PACKAGE_DRAIN_AMOUNT) {
 			return FluidStack.EMPTY;
 		}
-		for (int tank = 0; tank < getTanks(); tank++) {
-			FluidStack drained = FluidPackageContentHelper.drainOneBucket(container, tank, action.simulate());
-			if (!drained.isEmpty()) {
-				return drained;
-			}
-		}
-		return FluidStack.EMPTY;
+		return FluidPackageContentHelper.drainMatchingBucket(container, null, action.simulate());
 	}
 
 	@Override
@@ -64,17 +52,7 @@ public class FluidPackageFluidHandler implements IFluidHandlerItem {
 		if (resource.getAmount() < FluidPackageContentHelper.PACKAGE_DRAIN_AMOUNT) {
 			return FluidStack.EMPTY;
 		}
-		List<FluidStack> fluids = FluidPackageContentHelper.getContainedFluids(container);
-		for (int tank = 0; tank < fluids.size(); tank++) {
-			if (!FluidStack.isSameFluidSameComponents(fluids.get(tank), resource)) {
-				continue;
-			}
-			FluidStack drained = FluidPackageContentHelper.drainOneBucket(container, tank, action.simulate());
-			if (!drained.isEmpty()) {
-				return drained;
-			}
-		}
-		return FluidStack.EMPTY;
+		return FluidPackageContentHelper.drainMatchingBucket(container, resource, action.simulate());
 	}
 
 	@Override

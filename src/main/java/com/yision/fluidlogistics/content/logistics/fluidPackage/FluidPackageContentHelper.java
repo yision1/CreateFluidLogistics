@@ -5,6 +5,8 @@ import static com.yision.fluidlogistics.registry.AllDataComponents.PACKAGE_FLUID
 import java.util.ArrayList;
 import java.util.List;
 
+import org.jetbrains.annotations.Nullable;
+
 import com.simibubi.create.AllDataComponents;
 import com.simibubi.create.content.logistics.box.PackageItem;
 import com.simibubi.create.foundation.item.ItemHelper;
@@ -34,19 +36,24 @@ public final class FluidPackageContentHelper {
 	}
 
 	public static FluidStack getContainedFluid(ItemStack packageStack) {
-		List<FluidStack> fluids = getContainedFluids(packageStack);
-		return fluids.size() == 1 ? fluids.getFirst() : FluidStack.EMPTY;
+		List<FluidTankContent> tanks = getTanks(packageStack);
+		return tanks.size() == 1 ? tanks.getFirst().fluid() : FluidStack.EMPTY;
+	}
+
+	public static List<FluidTankContent> getTanks(ItemStack packageStack) {
+		if (packageStack == null || !PackageItem.isPackage(packageStack))
+			return List.of();
+		PackageFluidContents content = packageStack.get(PACKAGE_FLUID_CONTENT);
+		return content == null ? List.of() : content.tanks();
+	}
+
+	static FluidStack getFluidInTank(ItemStack packageStack, int tank) {
+		List<FluidTankContent> tanks = getTanks(packageStack);
+		return tank >= 0 && tank < tanks.size() ? tanks.get(tank).fluid() : FluidStack.EMPTY;
 	}
 
 	public static List<FluidStack> getContainedFluids(ItemStack packageStack) {
-		if (packageStack == null || !PackageItem.isPackage(packageStack)) {
-			return List.of();
-		}
-		PackageFluidContents content = packageStack.get(PACKAGE_FLUID_CONTENT);
-		if (content == null) {
-			return List.of();
-		}
-		return content.tanks().stream().map(FluidTankContent::fluid).toList();
+		return getTanks(packageStack).stream().map(FluidTankContent::fluid).toList();
 	}
 
 	public static ItemStackHandler readRawContents(ItemStack packageStack) {
@@ -94,6 +101,20 @@ public final class FluidPackageContentHelper {
 		return drainOneBucket(packageStack, 0, simulate);
 	}
 
+	static FluidStack drainMatchingBucket(ItemStack packageStack, @Nullable FluidStack filter, boolean simulate) {
+		if (packageStack.getCount() != 1 || !PackageItem.isPackage(packageStack))
+			return FluidStack.EMPTY;
+		PackageFluidContents content = packageStack.get(PACKAGE_FLUID_CONTENT);
+		if (content == null)
+			return FluidStack.EMPTY;
+		for (int i = 0; i < content.tanks().size(); i++) {
+			FluidTankContent tank = content.tanks().get(i);
+			if (tank.getAmount() >= PACKAGE_DRAIN_AMOUNT && (filter == null || tank.matches(filter)))
+				return drainOneBucket(packageStack, content, i, simulate);
+		}
+		return FluidStack.EMPTY;
+	}
+
 	public static FluidStack drainOneBucket(ItemStack packageStack, int tank, boolean simulate) {
 		if (packageStack == null || !PackageItem.isPackage(packageStack) || packageStack.getCount() != 1) {
 			return FluidStack.EMPTY;
@@ -102,19 +123,23 @@ public final class FluidPackageContentHelper {
 		if (content == null || tank < 0 || tank >= content.tanks().size()) {
 			return FluidStack.EMPTY;
 		}
-		FluidStack contained = content.tanks().get(tank).fluid();
-		if (contained.getAmount() < PACKAGE_DRAIN_AMOUNT) {
+		if (content.tanks().get(tank).getAmount() < PACKAGE_DRAIN_AMOUNT)
 			return FluidStack.EMPTY;
-		}
+		return drainOneBucket(packageStack, content, tank, simulate);
+	}
 
-		FluidStack drained = contained.copyWithAmount(PACKAGE_DRAIN_AMOUNT);
+	private static FluidStack drainOneBucket(ItemStack packageStack, PackageFluidContents content, int tank,
+		boolean simulate) {
+		FluidTankContent contained = content.tanks().get(tank);
+		FluidStack drained = contained.fluid();
+		drained.setAmount(PACKAGE_DRAIN_AMOUNT);
 		if (!simulate) {
 			List<FluidTankContent> remainingTanks = new ArrayList<>(content.tanks());
 			int remaining = contained.getAmount() - PACKAGE_DRAIN_AMOUNT;
 			if (remaining <= 0) {
 				remainingTanks.remove(tank);
 			} else {
-				remainingTanks.set(tank, new FluidTankContent(contained.copyWithAmount(remaining)));
+				remainingTanks.set(tank, new FluidTankContent(drained.copyWithAmount(remaining)));
 			}
 			if (remainingTanks.isEmpty()) {
 				packageStack.remove(PACKAGE_FLUID_CONTENT);

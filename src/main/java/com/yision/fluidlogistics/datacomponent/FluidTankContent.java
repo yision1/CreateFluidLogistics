@@ -37,6 +37,10 @@ public record FluidTankContent(FluidStack fluid) {
 		return fluid.isEmpty();
 	}
 
+	public boolean matches(FluidStack other) {
+		return FluidStack.isSameFluidSameComponents(fluid, other);
+	}
+
 	public int getAmount() {
 		return fluid.getAmount();
 	}
