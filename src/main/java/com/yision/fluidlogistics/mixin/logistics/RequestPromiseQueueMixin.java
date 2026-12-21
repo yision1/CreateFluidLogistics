@@ -1,10 +1,8 @@
 package com.yision.fluidlogistics.mixin.logistics;
 
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -15,11 +13,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.packagerLink.RequestPromise;
 import com.simibubi.create.content.logistics.packagerLink.RequestPromiseQueue;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.content.logistics.packageResource.PackageOrderNormalizer;
+import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePromiseQueue;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -27,7 +25,6 @@ import net.minecraft.world.item.ItemStack;
 @Mixin(RequestPromiseQueue.class)
 public abstract class RequestPromiseQueueMixin {
 	@Shadow(remap = false)
-	@Final
 	private Map<Item, List<RequestPromise>> promisesByItem;
 
 	@Shadow(remap = false)
@@ -50,34 +47,8 @@ public abstract class RequestPromiseQueueMixin {
 		if (keyResult.isEmpty()) {
 			return;
 		}
-		ItemStack key = keyResult.orElseThrow();
-		List<RequestPromise> list = promisesByItem.get(key.getItem());
-		if (list == null) {
-			cir.setReturnValue(0);
-			return;
-		}
-
-		long promised = 0;
-		boolean changed = false;
-		for (Iterator<RequestPromise> iterator = list.iterator(); iterator.hasNext();) {
-			RequestPromise promise = iterator.next();
-			if (!PackageResources.sameResource(promise.promisedStack.stack, key)) {
-				continue;
-			}
-			if (expiryTime != -1 && promise.ticksExisted >= expiryTime) {
-				iterator.remove();
-				changed = true;
-			} else {
-				promised += promise.promisedStack.count;
-			}
-		}
-		if (list.isEmpty()) {
-			promisesByItem.remove(key.getItem());
-		}
-		if (changed) {
-			onChanged.run();
-		}
-		cir.setReturnValue((int) Math.min(BigItemStack.INF, promised));
+		cir.setReturnValue(ResourcePromiseQueue.getTotalPromisedAndRemoveExpired(promisesByItem,
+			keyResult.orElseThrow(), expiryTime, onChanged));
 	}
 
 	@ModifyVariable(method = "forceClear", at = @At("HEAD"), argsOnly = true, remap = false)
@@ -109,38 +80,6 @@ public abstract class RequestPromiseQueueMixin {
 			return;
 		}
 		ci.cancel();
-		if (amount <= 0) {
-			return;
-		}
-		ItemStack key = keyResult.orElseThrow();
-		List<RequestPromise> list = promisesByItem.get(key.getItem());
-		if (list == null) {
-			return;
-		}
-
-		boolean changed = false;
-		for (Iterator<RequestPromise> iterator = list.iterator(); iterator.hasNext();) {
-			RequestPromise promise = iterator.next();
-			if (!PackageResources.sameResource(promise.promisedStack.stack, key)) {
-				continue;
-			}
-			int transferred = Math.min(amount, promise.promisedStack.count);
-			amount -= transferred;
-			promise.promisedStack.count -= transferred;
-			changed |= transferred > 0;
-			if (promise.promisedStack.count <= 0) {
-				iterator.remove();
-				changed = true;
-			}
-			if (amount <= 0) {
-				break;
-			}
-		}
-		if (list.isEmpty()) {
-			promisesByItem.remove(key.getItem());
-		}
-		if (changed) {
-			onChanged.run();
-		}
+		ResourcePromiseQueue.itemEnteredSystem(promisesByItem, keyResult.orElseThrow(), amount, onChanged);
 	}
 }
