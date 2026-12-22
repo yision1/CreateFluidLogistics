@@ -244,6 +244,10 @@ public class MechanicalFluidGunBlockEntity extends KineticBlockEntity
 
 	@Override
 	public boolean canFillFluidContainer(BlockPos targetPos, IFluidHandler targetHandler, FluidStack candidate) {
+		// Prefer First is a priority order: a target takes fluid whenever it has room. With the refill
+		// cooldown, a target over half full would pass its fluid down the list for 30 seconds.
+		if (getScheduleMode() == MechanicalFluidGunScheduleMode.PREFER_FIRST)
+			return true;
 		return cycle.canStartOrContinueContainerFill(targetPos,
 			MechanicalFluidGunFillOperations.isFluidContainerBelowHalf(targetHandler, candidate));
 	}
