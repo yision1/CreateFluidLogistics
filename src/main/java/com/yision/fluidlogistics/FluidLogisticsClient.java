@@ -6,6 +6,7 @@ import com.simibubi.create.CreateClient;
 import com.simibubi.create.content.contraptions.wrench.RadialWrenchMenu;
 import com.yision.fluidlogistics.api.packager.client.PackageResourceClient;
 import com.yision.fluidlogistics.client.event.FluidSlotClickHandler;
+import com.yision.fluidlogistics.client.event.LogisticsFluidUnitKey;
 import com.yision.fluidlogistics.content.equipment.handPointer.client.FrogportSelectionHandler;
 import com.yision.fluidlogistics.content.equipment.handPointer.client.HandPointerInteractionHandler;
 import com.yision.fluidlogistics.content.equipment.handPointer.client.HandPointerModeManager;
@@ -54,6 +55,7 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 import net.neoforged.neoforge.client.event.RegisterSpriteSourceTypesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -79,6 +81,12 @@ public class FluidLogisticsClient {
 		container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
 		NeoForge.EVENT_BUS.register(new HandPointerInteractionHandler());
 		NeoForge.EVENT_BUS.register(FluidSlotClickHandler.class);
+		NeoForge.EVENT_BUS.register(LogisticsFluidUnitKey.class);
+	}
+
+	@SubscribeEvent
+	static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+		event.register(LogisticsFluidUnitKey.TOGGLE);
 	}
 
 	@SubscribeEvent

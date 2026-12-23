@@ -20,6 +20,7 @@ import com.simibubi.create.foundation.gui.widget.ScrollInput;
 import com.simibubi.create.foundation.utility.CreateLang;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResources;
+import com.yision.fluidlogistics.foundation.gui.LogisticsFluidAmounts;
 import com.yision.fluidlogistics.api.packager.client.PackageResourceClient;
 import com.yision.fluidlogistics.content.logistics.redstoneRequester.RedstoneRequesterAmountsAccess;
 
@@ -126,9 +127,6 @@ public abstract class RedstoneRequesterScreenMixin extends AbstractSimiContainer
 						.component(),
 					CreateLang.translate("gui.factory_panel.scroll_to_change_amount")
 						.style(ChatFormatting.DARK_GRAY).style(ChatFormatting.ITALIC)
-						.component(),
-					CreateLang.translate("fluidlogistics.scroll_precise_amount")
-						.style(ChatFormatting.DARK_GRAY).style(ChatFormatting.ITALIC)
 						.component()));
 			}
 		}
@@ -146,7 +144,7 @@ public abstract class RedstoneRequesterScreenMixin extends AbstractSimiContainer
 			if (mouseX >= inputX && mouseX < inputX + 16 && mouseY >= inputY && mouseY < inputY + 16) {
 				ItemStack itemStack = menu.ghostInventory.getStackInSlot(i);
 				int steps = Mth.ceil(Math.abs(scrollY));
-				var adjusted = PackageResources.adjustAmount(itemStack, new PackageResourceDisplay.Adjustment(
+				var adjusted = LogisticsFluidAmounts.adjustAmount(itemStack, new PackageResourceDisplay.Adjustment(
 					amounts.get(i),
 					scrollY > 0,
 					hasShiftDown(),

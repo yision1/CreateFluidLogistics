@@ -38,6 +38,7 @@ import com.yision.fluidlogistics.api.packager.PackageResourceCrafting;
 import com.yision.fluidlogistics.api.packager.PackageResourceCraftingData;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResources;
+import com.yision.fluidlogistics.foundation.gui.LogisticsFluidAmounts;
 import com.yision.fluidlogistics.api.packager.client.StockKeeperAmountRenderer;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourceCraftingPackage;
 import com.yision.fluidlogistics.content.logistics.packageResource.client.PackageResourceClientRegistry;
@@ -567,7 +568,7 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 	private boolean fluidlogistics$changeDirectResourceOrder(BigItemStack entry, boolean orderClicked, boolean forward,
 		int maxAvailable, int steps, boolean scrolling) {
 		BigItemStack existingOrder = orderClicked ? entry : getOrderForItem(entry.stack);
-		var adjusted = PackageResources.adjustAmount(entry.stack, new PackageResourceDisplay.Adjustment(
+		var adjusted = LogisticsFluidAmounts.adjustAmount(entry.stack, new PackageResourceDisplay.Adjustment(
 			existingOrder == null ? 0 : existingOrder.count,
 			forward,
 			Screen.hasShiftDown(),
@@ -577,7 +578,7 @@ public abstract class StockKeeperRequestScreenMixin extends AbstractSimiContaine
 			steps,
 			orderClicked
 				? PackageResourceDisplay.Interaction.STOCK_KEEPER_ORDER
-				: PackageResourceDisplay.Interaction.STOCK_KEEPER_INVENTORY));
+				: PackageResourceDisplay.Interaction.STOCK_KEEPER_INVENTORY), scrolling);
 		if (adjusted.isEmpty()) {
 			return false;
 		}

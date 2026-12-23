@@ -17,6 +17,7 @@ import com.simibubi.create.foundation.gui.widget.ScrollInput;
 import com.simibubi.create.foundation.utility.CreateLang;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResources;
+import com.yision.fluidlogistics.foundation.gui.LogisticsFluidAmounts;
 
 import net.createmod.catnip.gui.AbstractSimiScreen;
 import net.minecraft.ChatFormatting;
@@ -114,7 +115,7 @@ public abstract class FactoryPanelScreenMixin extends AbstractSimiScreen {
 		int maximum = display.factoryPanelRestockPolicy(itemStack.stack)
 			.maxRequestPerBatch();
 		FactoryPanelScreen screen = (FactoryPanelScreen) (Object) this;
-		int adjusted = PackageResources.adjustAmount(itemStack.stack,
+		int adjusted = LogisticsFluidAmounts.adjustAmount(itemStack.stack,
 			new PackageResourceDisplay.Adjustment(
 				itemStack.count,
 				value > itemStack.count,

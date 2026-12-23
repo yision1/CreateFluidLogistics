@@ -63,6 +63,8 @@ public class Config {
 		.translation("fluidlogistics.configuration.useItemRenderingForFluidFactoryGaugeFluid")
 		.define("useItemRenderingForFluidFactoryGaugeFluid",
 			USE_ITEM_RENDERING_FOR_FLUID_FACTORY_GAUGE_FLUID_DEFAULT);
+	public static final ModConfigSpec.BooleanValue LOGISTICS_MILLIBUCKETS = CLIENT_BUILDER
+		.define("logisticsMillibuckets", false);
 
 	public static final ModConfigSpec CLIENT_SPEC = CLIENT_BUILDER.build();
 

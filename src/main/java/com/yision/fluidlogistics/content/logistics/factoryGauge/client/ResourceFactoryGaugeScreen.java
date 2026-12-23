@@ -19,6 +19,7 @@ import com.simibubi.create.foundation.utility.CreateLang;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.api.packager.PackageResources;
+import com.yision.fluidlogistics.foundation.gui.LogisticsFluidAmounts;
 import com.yision.fluidlogistics.api.packager.client.PackageResourceClient;
 import com.yision.fluidlogistics.client.FluidLogisticsGuiTextures;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.ResourceFactoryPanelBehaviour;
@@ -311,7 +312,7 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 		input.withRange(0, maximum + 1)
 			.withShiftStep(1)
 			.withStepFunction(context -> {
-				int next = PackageResources.adjustAmount(key, new PackageResourceDisplay.Adjustment(
+				int next = LogisticsFluidAmounts.adjustAmount(key, new PackageResourceDisplay.Adjustment(
 					context.currentValue,
 					context.forward,
 					context.shift,
@@ -352,7 +353,7 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 			.withStepFunction(context -> {
 				if (allowUnlimited && context.currentValue < 0)
 					return 1;
-				int next = PackageResources.adjustAmount(key, new PackageResourceDisplay.Adjustment(
+				int next = LogisticsFluidAmounts.adjustAmount(key, new PackageResourceDisplay.Adjustment(
 					context.currentValue,
 					context.forward,
 					context.shift,
@@ -826,7 +827,7 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 			.map(display -> display.factoryPanelRestockPolicy(itemStack.stack)
 				.maxRequestPerBatch())
 			.orElse(64);
-		int adjusted = PackageResources.adjustAmount(itemStack.stack,
+		int adjusted = LogisticsFluidAmounts.adjustAmount(itemStack.stack,
 			new PackageResourceDisplay.Adjustment(
 				current,
 				scrollY > 0,

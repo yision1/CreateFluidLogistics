@@ -128,17 +128,10 @@ public final class FluidAmountHelper {
 		return adjustByDelta(currentAmount, step * (forward ? 1 : -1), minAmount, maxAmount, steps);
 	}
 
-	private static int adjustByDelta(int currentAmount, int delta, int minAmount, int maxAmount, int steps) {
-		int safeSteps = Math.max(0, steps);
-		long newAmount;
-
-		if (currentAmount == 1 && delta > 1) {
-			newAmount = (long) delta * safeSteps;
-		} else {
-			newAmount = currentAmount + (long) delta * safeSteps;
-		}
-
-		return (int) Math.clamp(newAmount, (long) minAmount, (long) maxAmount);
+	public static int adjustByDelta(int currentAmount, int delta, int minAmount, int maxAmount, int steps) {
+		int start = currentAmount == 1 && delta > 1 && steps > 0 ? 0 : currentAmount;
+		long next = start + (long) delta * Math.max(0, steps);
+		return Math.clamp(next, minAmount, maxAmount);
 	}
 
 	private static int getFluidRequestStep(boolean shift, boolean control) {
