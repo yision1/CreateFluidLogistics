@@ -5,12 +5,11 @@ import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequester
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterScreen;
 import com.yision.fluidlogistics.api.packager.client.PackageResourceClient;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
-import com.yision.fluidlogistics.foundation.fluid.FluidFilterHelper;
 import com.yision.fluidlogistics.content.logistics.redstoneRequester.RedstoneRequesterAmountsAccess;
 import com.yision.fluidlogistics.foundation.fluid.FluidAmountHelper;
+import com.yision.fluidlogistics.foundation.fluid.FluidFilterHelper;
 
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,12 +18,11 @@ import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.items.SlotItemHandler;
 
 public final class FluidSlotClickHandler {
+	private static Screen swallowReleaseScreen;
+	private static int swallowReleaseButton = -1;
 
 	private FluidSlotClickHandler() {
 	}
-
-	private static Screen swallowReleaseScreen;
-	private static int swallowReleaseButton = -1;
 
 	@SubscribeEvent
 	public static void onMouseButtonPressed(ScreenEvent.MouseButtonPressed.Pre event) {
@@ -32,17 +30,15 @@ public final class FluidSlotClickHandler {
 		if (button != InputConstants.MOUSE_BUTTON_LEFT && button != InputConstants.MOUSE_BUTTON_RIGHT) {
 			return;
 		}
-		if (handleRequestSelector(event.getScreen())) {
-			swallowReleaseScreen = event.getScreen();
-			swallowReleaseButton = button;
-			event.setCanceled(true);
+		if (!(event.getScreen() instanceof RedstoneRequesterScreen screen) || !Screen.hasAltDown()) {
 			return;
 		}
-		if (!Screen.hasAltDown()) {
+		if (!(screen.getSlotUnderMouse() instanceof SlotItemHandler slot)
+			|| slot.getItemHandler() != screen.getMenu().ghostInventory) {
 			return;
 		}
-		if (handleContainedFluid(event.getScreen())) {
-			swallowReleaseScreen = event.getScreen();
+		if (handleRedstoneRequester(screen, slot.getSlotIndex())) {
+			swallowReleaseScreen = screen;
 			swallowReleaseButton = button;
 			event.setCanceled(true);
 		}
@@ -61,41 +57,21 @@ public final class FluidSlotClickHandler {
 		}
 	}
 
-	private static boolean handleRequestSelector(Screen screen) {
-		if (screen instanceof RedstoneRequesterScreen requesterScreen) {
-			Slot slot = requesterScreen.getSlotUnderMouse();
-			if (!(slot instanceof SlotItemHandler)) {
-				return false;
-			}
-			RedstoneRequesterMenu menu = requesterScreen.getMenu();
-			return PackageResourceClient.trySubmitRequestSelector(
-				menu, slot.getSlotIndex(), menu.getCarried());
-		}
-		return false;
-	}
-
-	private static boolean handleContainedFluid(Screen screen) {
-		if (screen instanceof RedstoneRequesterScreen requesterScreen) {
-			Slot slot = requesterScreen.getSlotUnderMouse();
-			return slot instanceof SlotItemHandler && handleRedstoneRequester(requesterScreen, slot);
-		}
-		return false;
-	}
-
-	private static boolean handleRedstoneRequester(RedstoneRequesterScreen screen, Slot slot) {
+	private static boolean handleRedstoneRequester(RedstoneRequesterScreen screen, int slotIndex) {
 		RedstoneRequesterMenu menu = screen.getMenu();
 		ItemStack carried = menu.getCarried();
+		if (PackageResourceClient.trySubmitRequestSelector(menu, slotIndex, carried)) {
+			return true;
+		}
+
 		FluidStack fluid = FluidFilterHelper.resolveFluid(menu.contentHolder.getLevel(), carried);
 		if (fluid.isEmpty()) {
 			return false;
 		}
 
-		int slotIndex = slot.getSlotIndex();
-		PackageResourceClient.submitGhostItem(
-			menu, slotIndex, FluidPackageResourceType.createFluidKey(fluid));
+		PackageResourceClient.submitGhostItem(menu, slotIndex, FluidPackageResourceType.createFluidKey(fluid));
 		((RedstoneRequesterAmountsAccess) screen).fluidlogistics$getAmounts()
 			.set(slotIndex, FluidAmountHelper.DEFAULT_FLUID_REQUEST_AMOUNT);
 		return true;
 	}
-
 }
