@@ -15,7 +15,6 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 
 public class ResourceFactoryGaugeSetFilterMenu extends FactoryPanelSetItemMenu {
-
 	private static final int FILTER_SLOT_ID = 36;
 
 	public ResourceFactoryGaugeSetFilterMenu(MenuType<?> type, int id, Inventory inv,
@@ -109,15 +108,10 @@ public class ResourceFactoryGaugeSetFilterMenu extends FactoryPanelSetItemMenu {
 			.orElse(null);
 		if (type == null)
 			return null;
-		try {
-			Optional<ItemStack> resolved = type.filterResolver()
-				.resolve(player.level(), candidate.copyWithCount(1));
-			if (resolved == null || resolved.isEmpty())
-				return null;
-			ItemStack key = resolved.get();
-			return key.isEmpty() ? null : key.copyWithCount(1);
-		} catch (RuntimeException e) {
+		Optional<ItemStack> resolved = ResourceGaugeHelper.resolveFilter(type, player.level(), candidate);
+		if (resolved == null || resolved.isEmpty())
 			return null;
-		}
+		ItemStack key = resolved.get();
+		return key.isEmpty() ? null : key.copyWithCount(1);
 	}
 }

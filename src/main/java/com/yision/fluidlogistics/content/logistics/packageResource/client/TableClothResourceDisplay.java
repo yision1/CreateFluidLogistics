@@ -6,8 +6,6 @@ import org.jetbrains.annotations.ApiStatus;
 
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResources;
-import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageItem;
-import com.yision.fluidlogistics.registry.AllItems;
 
 import net.minecraft.world.item.ItemStack;
 
@@ -26,11 +24,11 @@ public final class TableClothResourceDisplay {
 			return Optional.empty();
 		}
 
-		return PackageResources.normalizeKey(carrierOrKey)
-			.flatMap(key -> PackageResources.findType(key)
-				.map(type -> PackageResources.createPackage(
-					key, Math.min(amount, type.maxPerPackage(key)))))
-			.map(TableClothResourceDisplay::stabilizePackageStyle);
+		return PackageResources.findType(carrierOrKey).map(type -> {
+			ItemStack key = type.normalizeKey(carrierOrKey.copy());
+			ItemStack box = PackageResources.createPackage(key, Math.min(amount, type.maxPerPackage(key)));
+			return type.display().packagePreview(box);
+		});
 	}
 
 	public static Optional<String> formatAmount(
@@ -39,12 +37,5 @@ public final class TableClothResourceDisplay {
 			return Optional.empty();
 		}
 		return PackageResources.formatAmount(carrierOrKey, amount, format);
-	}
-
-	private static ItemStack stabilizePackageStyle(ItemStack packageStack) {
-		if (!FluidPackageItem.isFluidPackage(packageStack)) {
-			return packageStack;
-		}
-		return packageStack.transmuteCopy(AllItems.FLUID_PACKAGE.get());
 	}
 }

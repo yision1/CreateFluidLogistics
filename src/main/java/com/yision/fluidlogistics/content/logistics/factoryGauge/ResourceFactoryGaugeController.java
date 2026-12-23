@@ -3,28 +3,30 @@ package com.yision.fluidlogistics.content.logistics.factoryGauge;
 import java.util.Optional;
 
 import org.jetbrains.annotations.ApiStatus;
-import org.jetbrains.annotations.Nullable;
 
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBoard;
 import com.simibubi.create.foundation.utility.CreateLang;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.api.packager.PackageResources;
-import com.yision.fluidlogistics.foundation.fluid.FluidAmountHelper;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
 @ApiStatus.Internal
 public final class ResourceFactoryGaugeController {
+	boolean canRequestRecipe(ResourceFactoryPanelBehaviour panel) {
+		PackageResourceDisplay.FactoryPanelRestockPolicy policy = ResourceGaugeHelper.policy(panel);
+		int limit = panel.fluidlogistics$getPromiseLimit();
+		return !policy.configurablePromiseLimit() || limit < 0
+			|| policy.remainingPromiseCapacity(limit, panel.getPromised()) >= Math.max(1, panel.recipeOutput);
+	}
+
 	public ResourceGaugeDecision evaluate(
 		ResourceFactoryGaugeConfig config,
 		ResourceFactoryGaugeRuntime runtime,
 		ResourceGaugeSnapshot snapshot) {
-
 		int nextRemaining = remainingAdditionalStockAfterConsumption(runtime, snapshot);
 		boolean shouldSatisfy;
 		boolean shouldPromiseSatisfy;
@@ -62,7 +64,6 @@ public final class ResourceFactoryGaugeController {
 		ResourceFactoryGaugeConfig config,
 		ResourceFactoryGaugeRuntime runtime,
 		ResourceGaugeSnapshot snapshot) {
-
 		if (!snapshot.restocker() || config.normalizedResourceKey().isEmpty() || !snapshot.storageAvailable())
 			return Optional.empty();
 
@@ -88,6 +89,18 @@ public final class ResourceFactoryGaugeController {
 			snapshot.address()));
 	}
 
+	boolean needsNetworkInventory(ResourceFactoryGaugeConfig config, ResourceFactoryGaugeRuntime runtime,
+		ResourceGaugeSnapshot snapshot) {
+		if (!snapshot.restocker() || config.normalizedResourceKey().isEmpty() || !snapshot.storageAvailable())
+			return false;
+		PackageResourceDisplay.FactoryPanelRestockPolicy policy = policyOf(config);
+		long shortage = (long) policy.restockDemand(config.targetAmount(), runtime.remainingAdditionalStock)
+			- snapshot.promised() - snapshot.stored();
+		return RestockNetworkScanPolicy.shouldScan(shortage,
+			policy.effectiveThreshold(config.restockThreshold()), policy.maxRequestPerBatch(),
+			policy.remainingPromiseCapacity(config.promiseLimit(), snapshot.promised()));
+	}
+
 	public ValueSettingsBoard createValueSettingsBoard(ItemStack filter, PackageResourceDisplay display,
 		ValueSettingsBoard original) {
 		return new ValueSettingsBoard(
@@ -102,26 +115,15 @@ public final class ResourceFactoryGaugeController {
 			original.formatter());
 	}
 
-	public MutableComponent formatValue(@Nullable ResourceLocation resourceTypeId, ItemStack filter,
+	public MutableComponent formatValue(ItemStack filter,
 		PackageResourceDisplay display, int currentAmount, boolean upTo,
 		ValueSettingsBehaviour.ValueSettings value) {
 		if (value.value() == 0)
 			return CreateLang.translateDirect("gui.factory_panel.inactive");
 
-		if (PackageResourceTypes.FLUID.equals(resourceTypeId)) {
-			int amount = display.factoryPanelAmount(filter, value.row(), value.value());
-			ValueSettingsBehaviour.ValueSettings current = valueSettings(filter, display, currentAmount, upTo);
-			if (current.equals(value) && currentAmount != amount)
-				return Component.literal(display.format(filter, currentAmount,
-					PackageResourceDisplay.Format.PRECISE));
-			return Component.literal(display.format(filter, amount, PackageResourceDisplay.Format.PRECISE));
-		}
-
-		var units = display.factoryPanelUnits(filter);
-		int row = Math.max(0, Math.min(units.size() - 1, value.row()));
-		int displayedValue = display.factoryPanelDisplayedValue(filter, row, value.value());
-		return Component.literal(displayedValue + units.get(row)
-			.label());
+		int amount = valueSettings(filter, display, currentAmount, upTo).equals(value)
+			? currentAmount : display.factoryPanelAmount(filter, value.row(), value.value());
+		return Component.literal(display.factoryPanelValueLabel(filter, value.row(), value.value(), amount));
 	}
 
 	public ValueSettingsBehaviour.ValueSettings valueSettings(ItemStack filter, PackageResourceDisplay display,
@@ -137,20 +139,6 @@ public final class ResourceFactoryGaugeController {
 	public int amountForSettings(ItemStack filter, PackageResourceDisplay display,
 		ValueSettingsBehaviour.ValueSettings settings) {
 		return display.factoryPanelAmount(filter, settings.row(), settings.value());
-	}
-
-	public int targetAmountMaximum(@Nullable ResourceLocation resourceTypeId, ItemStack filter,
-		@Nullable PackageResourceDisplay display) {
-		if (PackageResourceTypes.FLUID.equals(resourceTypeId))
-			return FluidAmountHelper.MAX_FACTORY_GAUGE_TARGET_AMOUNT;
-		if (display == null)
-			return 0;
-		long maximum = display.factoryPanelUnits(filter)
-			.stream()
-			.mapToLong(unit -> (long) unit.amountPerStep() * display.factoryPanelMaxValue(filter))
-			.max()
-			.orElse(0L);
-		return (int) Math.min(Integer.MAX_VALUE, maximum);
 	}
 
 	private PackageResourceDisplay.FactoryPanelRestockPolicy policyOf(ResourceFactoryGaugeConfig config) {

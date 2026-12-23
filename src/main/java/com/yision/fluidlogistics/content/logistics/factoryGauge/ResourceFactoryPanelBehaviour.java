@@ -1,6 +1,8 @@
 package com.yision.fluidlogistics.content.logistics.factoryGauge;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.jetbrains.annotations.Nullable;
 import org.joml.Math;
@@ -13,27 +15,26 @@ import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelPosition;
 import com.simibubi.create.content.logistics.filter.FilterItem;
 import com.simibubi.create.content.logistics.filter.FilterItemStack;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
+import com.simibubi.create.content.logistics.packagerLink.RequestPromiseQueue;
 import com.simibubi.create.content.schematics.requirement.ItemRequirement;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBoard;
 import com.simibubi.create.foundation.utility.CreateLang;
 import com.simibubi.create.infrastructure.config.AllConfigs;
-import com.yision.fluidlogistics.FluidLogistics;
 import com.yision.fluidlogistics.api.factorygauge.FactoryGaugeType;
 import com.yision.fluidlogistics.api.factorygauge.FactoryGauges;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResourceType;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.ResourceGaugeDecision.ResourceRequestPlan;
-import com.yision.fluidlogistics.content.logistics.packageResource.ResourceRestockSettings;
 import com.yision.fluidlogistics.content.logistics.packageResource.PackageOrderNormalizer;
+import com.yision.fluidlogistics.content.logistics.packageResource.ResourceRestockSettings;
 
 import net.createmod.catnip.platform.CatnipServices;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -47,7 +48,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 
 public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 	implements ResourceRestockSettings {
-
 	private static final ResourceFactoryGaugeController CONTROLLER = new ResourceFactoryGaugeController();
 	private static final ResourceFactoryGaugeEnvironment ENVIRONMENT = ResourceFactoryGaugeEnvironment.INSTANCE;
 
@@ -56,13 +56,10 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 
 	final ResourceFactoryGaugeRuntime resourceRuntime = new ResourceFactoryGaugeRuntime();
 
-	private int fluidlogistics$lazyTickCounter = 40;
-	private boolean fluidlogistics$promisePrimed;
-
-	private int fluidlogistics$restockThreshold = ResourceGaugeHelper.DEFAULT_RESTOCK_THRESHOLD;
-	private int fluidlogistics$promiseLimit = ResourceGaugeHelper.DEFAULT_PROMISE_LIMIT;
-	private int fluidlogistics$additionalStock = ResourceGaugeHelper.DEFAULT_ADDITIONAL_STOCK;
-	private boolean fluidlogistics$enhancementsVisible;
+	private int restockThreshold = ResourceGaugeHelper.DEFAULT_RESTOCK_THRESHOLD;
+	private int promiseLimit = ResourceGaugeHelper.DEFAULT_PROMISE_LIMIT;
+	private int additionalStock = ResourceGaugeHelper.DEFAULT_ADDITIONAL_STOCK;
+	private boolean enhancementsVisible;
 
 	public ResourceFactoryPanelBehaviour(FactoryPanelBlockEntity be, PanelSlot slot) {
 		super(be, slot);
@@ -83,7 +80,7 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 
 	public void setGaugeTypeId(ResourceLocation typeId) {
 		this.gaugeTypeId = typeId;
-		this.resourceRuntime.reset();
+		resetSlotState();
 		setFilter(ItemStack.EMPTY);
 		blockEntity.setChanged();
 	}
@@ -92,19 +89,8 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 		fluidlogistics$setRestockThreshold(ResourceGaugeHelper.DEFAULT_RESTOCK_THRESHOLD);
 		fluidlogistics$setPromiseLimit(ResourceGaugeHelper.DEFAULT_PROMISE_LIMIT);
 		fluidlogistics$setAdditionalStock(ResourceGaugeHelper.DEFAULT_ADDITIONAL_STOCK);
-		fluidlogistics$enhancementsVisible = false;
+		enhancementsVisible = false;
 		resourceRuntime.reset();
-	}
-
-	public static ResourceFactoryPanelBehaviour migrateRuntimeState(
-		FactoryPanelBlockEntity be, PanelSlot slot, FactoryPanelBehaviour old) {
-		ResourceFactoryPanelBehaviour replacement = new ResourceFactoryPanelBehaviour(be, slot);
-		if (be.getLevel() == null || !old.active)
-			return replacement;
-		CompoundTag carried = new CompoundTag();
-		old.write(carried, be.getLevel().registryAccess(), false);
-		replacement.read(carried, be.getLevel().registryAccess(), false);
-		return replacement;
 	}
 
 	@Override
@@ -114,30 +100,34 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 			return;
 		}
 
-		if (fluidlogistics$lazyTickCounter-- <= 0) {
-			fluidlogistics$lazyTickCounter = 40;
+		if (resourceRuntime.lazyTickCounter-- <= 0) {
+			resourceRuntime.lazyTickCounter = 40;
 			lazyTick();
 		}
 
 		if (getWorld().isClientSide()) {
-			if (blockEntity.isVirtual())
-				tickResourceStorageMonitor();
-			bulb.updateChaseTarget(redstonePowered || satisfied ? 1 : 0);
-			bulb.tickChaser();
-			if (active)
-				CatnipServices.PLATFORM.executeOnClientOnly(
-					() -> () -> com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedClientHandler
-						.tickPanel(this));
+			tickResourceClient();
 			return;
 		}
 
-		if (!fluidlogistics$promisePrimed) {
+		if (!resourceRuntime.promisePrimed) {
 			restockerPromises.setOnChanged(blockEntity::setChanged);
-			fluidlogistics$promisePrimed = true;
+			resourceRuntime.promisePrimed = true;
 		}
 
 		tickResourceStorageMonitor();
 		tickResourceRequests();
+	}
+
+	private void tickResourceClient() {
+		if (blockEntity.isVirtual())
+			tickResourceStorageMonitor();
+		bulb.updateChaseTarget(redstonePowered || satisfied ? 1 : 0);
+		bulb.tickChaser();
+		if (active)
+			CatnipServices.PLATFORM.executeOnClientOnly(
+				() -> () -> com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedClientHandler
+					.tickPanel(this));
 	}
 
 	private void tickResourceStorageMonitor() {
@@ -170,13 +160,8 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 			return;
 		}
 
-		PackageResourceDisplay.FactoryPanelRestockPolicy policy = ResourceGaugeHelper.policy(this);
-		if (policy.configurablePromiseLimit() && fluidlogistics$promiseLimit >= 0) {
-			int capacity = policy.remainingPromiseCapacity(fluidlogistics$promiseLimit, getPromised());
-			if (capacity < Math.max(1, recipeOutput))
-				return;
-		}
-
+		if (!CONTROLLER.canRequestRecipe(this))
+			return;
 		ENVIRONMENT.executeRecipeRequest(this);
 	}
 
@@ -189,12 +174,15 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 			sendResourceEffect(getPanelPosition(), false);
 			return;
 		}
+		ResourceFactoryGaugeConfig config = config();
+		if (!CONTROLLER.needsNetworkInventory(config, resourceRuntime, snapshot))
+			return;
 		if (snapshot.availableOnNetwork() == 0) {
 			sendResourceEffect(getPanelPosition(), false);
 			return;
 		}
 
-		Optional<ResourceRequestPlan> plan = CONTROLLER.evaluateRestockPlan(config(), resourceRuntime, snapshot);
+		Optional<ResourceRequestPlan> plan = CONTROLLER.evaluateRestockPlan(config, resourceRuntime, snapshot);
 		if (plan.isEmpty())
 			return;
 		ENVIRONMENT.executeRequest(this, plan.get());
@@ -202,8 +190,24 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 
 	private ResourceFactoryGaugeConfig config() {
 		ItemStack key = getFilter();
-		return new ResourceFactoryGaugeConfig(key.isEmpty() ? ItemStack.EMPTY : key, getAmount(),
-			fluidlogistics$restockThreshold, fluidlogistics$promiseLimit, fluidlogistics$additionalStock);
+		int amount = getAmount();
+		ResourceFactoryGaugeRuntime runtime = resourceRuntime;
+		if (runtime.config != null && ItemStack.isSameItemSameComponents(runtime.configFilter, key)
+			&& runtime.configTargetAmount == amount && runtime.configRestockThreshold == restockThreshold
+			&& runtime.configPromiseLimit == promiseLimit && runtime.configAdditionalStock == additionalStock)
+			return runtime.config;
+		ItemStack normalizedKey = key.isEmpty() ? ItemStack.EMPTY : key.copyWithCount(1);
+		runtime.configFilter = normalizedKey.copy();
+		runtime.configTargetAmount = amount;
+		runtime.configRestockThreshold = restockThreshold;
+		runtime.configPromiseLimit = promiseLimit;
+		runtime.configAdditionalStock = additionalStock;
+		return runtime.config = new ResourceFactoryGaugeConfig(normalizedKey, amount, restockThreshold,
+			promiseLimit, additionalStock);
+	}
+
+	boolean needsNetworkInventory(ResourceGaugeSnapshot snapshot) {
+		return CONTROLLER.needsNetworkInventory(config(), resourceRuntime, snapshot);
 	}
 
 	private int configRequestIntervalInTicks() {
@@ -244,10 +248,27 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 
 	@Override
 	public void disable() {
+		boolean resource = isResourceGauge();
 		super.disable();
+		if (!resource)
+			return;
+
 		gaugeTypeId = null;
-		fluidlogistics$enhancementsVisible = false;
-		resourceRuntime.reset();
+		resetSlotState();
+		setNetwork(UUID.randomUUID());
+	}
+
+	private void resetSlotState() {
+		resetResourceSettings();
+		upTo = true;
+		resourceRuntime.lazyTickCounter = 40;
+		resourceRuntime.promisePrimed = false;
+		restockerPromises = new RequestPromiseQueue(blockEntity::setChanged);
+		forceClearPromises = false;
+		promiseClearingInterval = -1;
+		waitingForNetwork = false;
+		redstonePowered = false;
+		activeCraftingArrangement = List.of();
 	}
 
 	@Override
@@ -260,8 +281,7 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 			return resourceRuntime.lastStored;
 		if (getFilter().isEmpty())
 			return 0;
-		return ENVIRONMENT.relevantSummary(this)
-			.getCountOf(getFilter());
+		return ENVIRONMENT.relevantCount(this, getFilter());
 	}
 
 	@Override
@@ -289,7 +309,7 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 		if (type == null)
 			return false;
 		if (candidate.isEmpty()) {
-			Optional<ItemStack> resolved = resolveFilter(type, ItemStack.EMPTY);
+			Optional<ItemStack> resolved = ResourceGaugeHelper.resolveFilter(type, getWorld(), ItemStack.EMPTY);
 			return resolved != null
 				&& writeValidatedResourceFilter(type, resolved.orElse(ItemStack.EMPTY));
 		}
@@ -304,26 +324,13 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 			.equals(type.resourceTypeId()))
 			return writeValidatedResourceFilter(type, candidateCopy);
 
-		Optional<ItemStack> resolved = resolveFilter(type, candidateCopy);
+		Optional<ItemStack> resolved = ResourceGaugeHelper.resolveFilter(type, getWorld(), candidateCopy);
 		if (resolved == null || resolved.isEmpty())
 			return false;
 		ItemStack key = resolved.get();
 		if (key == null || key.isEmpty())
 			return false;
 		return writeValidatedResourceFilter(type, key);
-	}
-
-	@Nullable
-	private Optional<ItemStack> resolveFilter(FactoryGaugeType type, ItemStack candidate) {
-		try {
-			return type.filterResolver()
-				.resolve(getWorld(), candidate.copy());
-		} catch (RuntimeException e) {
-			FluidLogistics.LOGGER
-				.error("factory gauge filter resolver {} threw for candidate {}", type.id(),
-					candidate.getItem(), e);
-			return null;
-		}
 	}
 
 	private boolean writeValidatedResourceFilter(FactoryGaugeType gaugeType, ItemStack key) {
@@ -460,7 +467,7 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 			.orElse(null);
 		if (display == null)
 			return super.formatValue(value);
-		return CONTROLLER.formatValue(registeredType().map(FactoryGaugeType::resourceTypeId).orElse(null), filter,
+		return CONTROLLER.formatValue(filter,
 			display, getAmount(), upTo, value);
 	}
 
@@ -499,9 +506,7 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 		if (!isResourceGauge())
 			return Integer.MAX_VALUE;
 		ItemStack filter = getFilter();
-		return CONTROLLER.targetAmountMaximum(
-			registeredType().map(FactoryGaugeType::resourceTypeId).orElse(null), filter,
-			PackageResources.displayOf(filter).orElse(null));
+		return PackageResources.displayOf(filter).map(display -> display.factoryPanelTargetMaximum(filter)).orElse(0);
 	}
 
 	public void fluidlogistics$setTargetAmount(int amount) {
@@ -557,7 +562,7 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 			return;
 
 		CompoundTag panelTag = nbt.getCompound(ResourceFactoryGaugeNbt.slotTagName(slot));
-		fluidlogistics$writeResourceSettings(panelTag);
+		writeResourceSettings(panelTag);
 		ResourceFactoryGaugeNbt.writeRuntimeState(panelTag, resourceRuntime);
 		nbt.put(ResourceFactoryGaugeNbt.slotTagName(slot), panelTag);
 	}
@@ -569,13 +574,13 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 			return;
 
 		CompoundTag panelTag = nbt.getCompound(ResourceFactoryGaugeNbt.slotTagName(slot));
-		fluidlogistics$writeResourceSettings(panelTag);
+		writeResourceSettings(panelTag);
 		nbt.put(ResourceFactoryGaugeNbt.slotTagName(slot), panelTag);
 	}
 
-	private void fluidlogistics$writeResourceSettings(CompoundTag panelTag) {
-		ResourceFactoryGaugeNbt.writeTypeAndSettings(panelTag, gaugeTypeId, fluidlogistics$restockThreshold,
-			fluidlogistics$promiseLimit, fluidlogistics$additionalStock, fluidlogistics$enhancementsVisible);
+	private void writeResourceSettings(CompoundTag panelTag) {
+		ResourceFactoryGaugeNbt.writeTypeAndSettings(panelTag, gaugeTypeId, restockThreshold,
+			promiseLimit, additionalStock, enhancementsVisible);
 	}
 
 	@Override
@@ -590,46 +595,22 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 
 		super.read(nbt, registries, clientPacket);
 
+		resourceRuntime.promisePrimed = false;
 		if (!active) {
 			gaugeTypeId = null;
-			fluidlogistics$enhancementsVisible = false;
+			enhancementsVisible = false;
+			resourceRuntime.reset();
 			return;
 		}
 
 		activeCraftingArrangement = activeCraftingArrangement.stream()
 			.map(PackageOrderNormalizer::normalizeKey)
 			.toList();
-		fluidlogistics$readResourceState(rawSlotTag);
-		fluidlogistics$normalizeLoadedFilter();
+		ResourceFactoryGaugeNbt.readResourceState(rawSlotTag, this);
+		normalizeLoadedFilter();
 	}
 
-	private void fluidlogistics$readResourceState(CompoundTag rawSlotTag) {
-		CompoundTag stateTag = rawSlotTag.getCompound(ResourceFactoryGaugeNbt.STATE_KEY);
-
-		int threshold = stateTag.contains("RestockThreshold", Tag.TAG_INT) ? stateTag.getInt("RestockThreshold")
-			: ResourceGaugeHelper.DEFAULT_RESTOCK_THRESHOLD;
-		int promiseLimit = stateTag.contains("PromiseLimit", Tag.TAG_INT) ? stateTag.getInt("PromiseLimit")
-			: ResourceGaugeHelper.DEFAULT_PROMISE_LIMIT;
-		int additionalStock = stateTag.contains("AdditionalStock", Tag.TAG_INT) ? stateTag.getInt("AdditionalStock")
-			: ResourceGaugeHelper.DEFAULT_ADDITIONAL_STOCK;
-
-		fluidlogistics$setRestockThreshold(threshold);
-		fluidlogistics$setPromiseLimit(promiseLimit);
-		fluidlogistics$setAdditionalStock(additionalStock);
-		fluidlogistics$enhancementsVisible = stateTag.getBoolean(ResourceFactoryGaugeNbt.ENHANCEMENTS_VISIBLE_KEY);
-
-		int remainingAdditionalStock = stateTag.contains("RemainingAdditionalStock", Tag.TAG_INT)
-			? stateTag.getInt("RemainingAdditionalStock")
-			: ResourceGaugeHelper.DEFAULT_ADDITIONAL_STOCK;
-		resourceRuntime.remainingAdditionalStock = ResourceGaugeHelper.policy(this)
-			.clampAdditionalStock(remainingAdditionalStock);
-		resourceRuntime.lastStored = stateTag.getInt("LastStored");
-		resourceRuntime.lastPromised = stateTag.getInt("LastPromised");
-		resourceRuntime.lastUnloadedLinks = stateTag.getInt("LastUnloadedLinks");
-		resourceRuntime.requestTimer = stateTag.getInt("RequestTimer");
-	}
-
-	private void fluidlogistics$normalizeLoadedFilter() {
+	private void normalizeLoadedFilter() {
 		FactoryGaugeType type = registeredType()
 			.orElse(null);
 		if (type == null)
@@ -657,44 +638,44 @@ public class ResourceFactoryPanelBehaviour extends FactoryPanelBehaviour
 
 	@Override
 	public int fluidlogistics$getRestockThreshold() {
-		return fluidlogistics$restockThreshold;
+		return restockThreshold;
 	}
 
 	public boolean fluidlogistics$enhancementsVisible() {
-		return fluidlogistics$enhancementsVisible;
+		return enhancementsVisible;
 	}
 
 	public void fluidlogistics$setEnhancementsVisible(boolean visible) {
-		fluidlogistics$enhancementsVisible = visible;
+		enhancementsVisible = visible;
 	}
 
 	@Override
 	public void fluidlogistics$setRestockThreshold(int threshold) {
-		fluidlogistics$restockThreshold = ResourceGaugeHelper.policy(this)
+		restockThreshold = ResourceGaugeHelper.policy(this)
 			.clampThreshold(threshold);
 	}
 
 	@Override
 	public int fluidlogistics$getPromiseLimit() {
-		return fluidlogistics$promiseLimit;
+		return promiseLimit;
 	}
 
 	@Override
 	public void fluidlogistics$setPromiseLimit(int limit) {
-		fluidlogistics$promiseLimit = ResourceGaugeHelper.policy(this)
+		promiseLimit = ResourceGaugeHelper.policy(this)
 			.clampPromiseLimit(limit);
 	}
 
 	@Override
 	public int fluidlogistics$getAdditionalStock() {
-		return fluidlogistics$additionalStock;
+		return additionalStock;
 	}
 
 	@Override
 	public void fluidlogistics$setAdditionalStock(int amount) {
-		fluidlogistics$additionalStock = ResourceGaugeHelper.policy(this)
+		additionalStock = ResourceGaugeHelper.policy(this)
 			.clampAdditionalStock(amount);
-		if (resourceRuntime.remainingAdditionalStock > fluidlogistics$additionalStock)
-			resourceRuntime.remainingAdditionalStock = fluidlogistics$additionalStock;
+		if (resourceRuntime.remainingAdditionalStock > additionalStock)
+			resourceRuntime.remainingAdditionalStock = additionalStock;
 	}
 }

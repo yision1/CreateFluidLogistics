@@ -4,8 +4,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -23,8 +23,8 @@ import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelSupportBeh
 import com.simibubi.create.content.logistics.packager.IdentifiedInventory;
 import com.simibubi.create.content.logistics.packager.InventorySummary;
 import com.simibubi.create.content.logistics.packager.PackagerBlockEntity;
-import com.simibubi.create.content.logistics.packager.PackagingRequest;
 import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour.RequestType;
+import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour;
 import com.simibubi.create.content.logistics.packagerLink.LogisticsManager;
 import com.simibubi.create.content.logistics.packagerLink.RequestPromise;
 import com.simibubi.create.content.logistics.packagerLink.RequestPromiseQueue;
@@ -36,6 +36,7 @@ import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.api.packager.ResourcePackager;
 import com.yision.fluidlogistics.api.packager.ResourcePackagers;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.ResourceGaugeDecision.ResourceRequestPlan;
+import com.yision.fluidlogistics.content.logistics.packageResource.ResourceOrder;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePackagerEngine;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourcePackagerInventoryIdentifier;
 
@@ -59,16 +60,18 @@ public final class ResourceFactoryGaugeEnvironment {
 			return LogisticsManager.getSummaryOfNetwork(behaviour.network, false);
 		PackagerBlockEntity owner = behaviour.panelBE()
 			.getRestockedPackager();
-		if (owner == null)
-			return InventorySummary.EMPTY;
-		ResourcePackager packager = ResourcePackagers.ownerOf(owner)
-			.orElse(null);
-		if (packager == null)
-			return owner.getAvailableItems();
-		ItemStack normalizedKey = normalizedKeyOf(behaviour);
-		if (normalizedKey.isEmpty() || !ResourcePackagers.supports(packager, resourceTypeOf(behaviour), normalizedKey))
-			return owner.getAvailableItems();
-		return ResourcePackagerEngine.getLastKnownResources(packager);
+		return ResourcePackagers.ownerOf(owner)
+			.map(packager -> ResourcePackagerEngine.currentResources(packager, false))
+			.orElseGet(() -> owner == null ? InventorySummary.EMPTY : owner.getAvailableItems());
+	}
+
+	public int relevantCount(ResourceFactoryPanelBehaviour behaviour, ItemStack key) {
+		if (!behaviour.panelBE().restocker)
+			return LogisticsManager.getSummaryOfNetwork(behaviour.network, false).getCountOf(key);
+		PackagerBlockEntity owner = behaviour.panelBE().getRestockedPackager();
+		return ResourcePackagers.ownerOf(owner)
+			.map(packager -> ResourcePackagerEngine.currentCount(packager, key, false))
+			.orElseGet(() -> owner == null ? 0 : owner.getAvailableItems().getCountOf(key));
 	}
 
 	public ResourceGaugeSnapshot captureMonitor(ResourceFactoryPanelBehaviour behaviour,
@@ -98,10 +101,16 @@ public final class ResourceFactoryGaugeEnvironment {
 			&& ResourcePackagers.supports(packager, resourceTypeOf(behaviour), normalizedKey.copy());
 		Object storageIdentity = storageAvailable ? ResourcePackagers.storageIdentity(packager) : null;
 		int availableOnNetwork = 0;
-		if (storageIdentity != null) {
+		ResourceGaugeSnapshot candidate = new ResourceGaugeSnapshot(stored, promised, behaviour.getUnloadedLinks(),
+			true, 0, storageIdentity != null, behaviour.satisfied, behaviour.network, storageIdentity,
+			behaviour.recipeAddress);
+		if (storageIdentity != null && behaviour.needsNetworkInventory(candidate)) {
 			IdentifiedInventory identifiedInventory = new IdentifiedInventory(
 				new ResourcePackagerInventoryIdentifier(storageIdentity), EMPTY_RESOURCE_HANDLER);
-			availableOnNetwork = LogisticsManager.getStockOf(behaviour.network, normalizedKey, identifiedInventory);
+			for (var link : LogisticallyLinkedBehaviour.getAllPresent(behaviour.network, false)) {
+				int available = link.getSummary(identifiedInventory).getCountOf(normalizedKey);
+				availableOnNetwork = (int) Math.min(BigItemStack.INF, (long) availableOnNetwork + available);
+			}
 		}
 
 		return new ResourceGaugeSnapshot(stored, promised, behaviour.getUnloadedLinks(),
@@ -111,6 +120,7 @@ public final class ResourceFactoryGaugeEnvironment {
 
 	public void executeRecipeRequest(ResourceFactoryPanelBehaviour behaviour) {
 		boolean failed = false;
+		List<FactoryPanelConnection> successfulConnections = new ArrayList<>();
 		Map<UUID, Map<ItemStack, FactoryPanelBehaviour.ItemStackConnections>> consolidated = new HashMap<>();
 
 		for (FactoryPanelConnection connection : behaviour.targetedBy.values()) {
@@ -145,7 +155,7 @@ public final class ResourceFactoryGaugeEnvironment {
 				BigItemStack stack = new BigItemStack(connections.item, connections.totalAmount);
 				toRequest.put(network, stack);
 				for (FactoryPanelConnection connection : connections)
-					behaviour.sendResourceEffect(connection.from, true);
+					successfulConnections.add(connection);
 			}
 		}
 
@@ -154,7 +164,7 @@ public final class ResourceFactoryGaugeEnvironment {
 
 		Map<UUID, Collection<BigItemStack>> asMap = toRequest.asMap();
 		PackageOrderWithCrafts craftingContext = PackageOrderWithCrafts.empty();
-		List<Multimap<PackagerBlockEntity, PackagingRequest>> requests = new ArrayList<>();
+		List<ResourceOrder> requests = new ArrayList<>();
 
 		if (!behaviour.activeCraftingArrangement.isEmpty())
 			craftingContext = PackageOrderWithCrafts.singleRecipe(behaviour.activeCraftingArrangement.stream()
@@ -164,18 +174,22 @@ public final class ResourceFactoryGaugeEnvironment {
 		for (Entry<UUID, Collection<BigItemStack>> entry : asMap.entrySet()) {
 			PackageOrderWithCrafts order = new PackageOrderWithCrafts(
 				new PackageOrder(new ArrayList<>(entry.getValue())), craftingContext.orderedCrafts());
-			Multimap<PackagerBlockEntity, PackagingRequest> request = LogisticsManager
-				.findPackagersForRequest(entry.getKey(), order, null, behaviour.recipeAddress);
+			ResourceOrder request = ResourceOrder.prepare(entry.getKey(), RequestType.RESTOCK, order,
+				null, behaviour.recipeAddress);
+			if (request == null)
+				return;
 			requests.add(request);
 		}
 
-		for (Multimap<PackagerBlockEntity, PackagingRequest> entry : requests)
-			for (PackagerBlockEntity packager : entry.keySet())
-				if (packager.isTooBusyFor(RequestType.RESTOCK))
-					return;
-
-		for (Multimap<PackagerBlockEntity, PackagingRequest> entry : requests)
-			LogisticsManager.performPackageRequests(entry);
+		if (requests.isEmpty())
+			return;
+		if (!ResourceOrder.canPackageAll(requests))
+			return;
+		for (ResourceOrder request : requests)
+			if (!request.executeFully())
+				return;
+		for (FactoryPanelConnection connection : successfulConnections)
+			behaviour.sendResourceEffect(connection.from, true);
 
 		RequestPromiseQueue promises = Create.LOGISTICS.getQueuedPromises(behaviour.network);
 		if (promises != null)
@@ -229,14 +243,16 @@ public final class ResourceFactoryGaugeEnvironment {
 		BigItemStack orderedItem = new BigItemStack(plan.resourceKey(), plan.amount());
 		PackageOrderWithCrafts order = PackageOrderWithCrafts.simple(List.of(orderedItem));
 
-		behaviour.sendResourceEffect(behaviour.getPanelPosition(), true);
-
-		if (!LogisticsManager.broadcastPackageRequest(plan.network(),
-			com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBehaviour.RequestType.RESTOCK,
-			order, identifiedInventory, plan.address()))
+		ResourceOrder request = ResourceOrder.prepare(plan.network(), RequestType.RESTOCK, order,
+			identifiedInventory, plan.address());
+		if (request == null)
 			return;
 
-		behaviour.restockerPromises.add(new RequestPromise(orderedItem));
+		int sent = Math.toIntExact(request.execute());
+		if (sent <= 0)
+			return;
+		behaviour.sendResourceEffect(behaviour.getPanelPosition(), true);
+		behaviour.restockerPromises.add(new RequestPromise(new BigItemStack(plan.resourceKey(), sent)));
 	}
 
 	public void notifyRedstoneOutputs(ResourceFactoryPanelBehaviour behaviour) {

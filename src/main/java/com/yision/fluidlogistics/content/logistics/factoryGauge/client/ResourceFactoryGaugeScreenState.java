@@ -9,13 +9,15 @@ import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBehaviour;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelConnection;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelPosition;
+import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
+import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.ResourceFactoryPanelBehaviour;
+import com.yision.fluidlogistics.foundation.gui.LogisticsFluidAmounts;
 
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockAndTintGetter;
 
 final class ResourceFactoryGaugeScreenState {
-
 	private List<FactoryPanelConnection> connections = List.of();
 	private List<BigItemStack> inputConfig = List.of();
 	private BigItemStack outputConfig = new BigItemStack(ItemStack.EMPTY, 1);
@@ -46,6 +48,26 @@ final class ResourceFactoryGaugeScreenState {
 
 	public boolean matchesConnectionCount(int count) {
 		return inputConfig.size() == count;
+	}
+
+	void adjustAmount(BigItemStack itemStack, double scrollY, boolean shift, boolean control) {
+		int current = itemStack.count;
+		int maximum = PackageResources.displayOf(itemStack.stack)
+			.map(display -> display.factoryPanelRestockPolicy(itemStack.stack)
+				.maxRequestPerBatch())
+			.orElse(64);
+		int adjusted = LogisticsFluidAmounts.adjustAmount(itemStack.stack,
+			new PackageResourceDisplay.Adjustment(
+				current,
+				scrollY > 0,
+				shift,
+				control,
+				1,
+				maximum,
+				1,
+				PackageResourceDisplay.Interaction.FACTORY_PANEL))
+			.orElse(current + (int) Math.signum(scrollY) * (shift ? 10 : 1));
+		itemStack.count = Math.clamp(adjusted, 1, maximum);
 	}
 
 	public Map<FactoryPanelPosition, Integer> inputAmounts() {

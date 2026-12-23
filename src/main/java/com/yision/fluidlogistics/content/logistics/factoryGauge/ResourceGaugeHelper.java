@@ -1,28 +1,42 @@
 package com.yision.fluidlogistics.content.logistics.factoryGauge;
 
+import java.util.Optional;
 import java.util.function.BiPredicate;
+
+import org.jetbrains.annotations.Nullable;
 
 import com.simibubi.create.Create;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBehaviour;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelPosition;
+import com.yision.fluidlogistics.FluidLogistics;
+import com.yision.fluidlogistics.api.factorygauge.FactoryGaugeType;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.content.logistics.packageResource.ResourceRestockSettings;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
 public final class ResourceGaugeHelper {
-	public static final String RESTOCK_THRESHOLD_KEY = "FluidRestockThreshold";
-	public static final String PROMISE_LIMIT_KEY = "FluidPromiseLimit";
-	public static final String ADDITIONAL_STOCK_KEY = "FluidAdditionalStock";
-	public static final String REMAINING_ADDITIONAL_STOCK_KEY = "FluidRemainingAdditionalStock";
-
 	public static final int DEFAULT_RESTOCK_THRESHOLD = 0;
 	public static final int DEFAULT_PROMISE_LIMIT = -1;
 	public static final int DEFAULT_ADDITIONAL_STOCK = 0;
 
 	private ResourceGaugeHelper() {
+	}
+
+	@Nullable
+	static Optional<ItemStack> resolveFilter(FactoryGaugeType type, Level level, ItemStack candidate) {
+		try {
+			return type.filterResolver()
+				.resolve(level, candidate.copyWithCount(1));
+		} catch (RuntimeException e) {
+			FluidLogistics.LOGGER
+				.error("factory gauge filter resolver {} threw for candidate {}", type.id(),
+					candidate.getItem(), e);
+			return null;
+		}
 	}
 
 	public static PackageResourceDisplay.FactoryPanelRestockPolicy policy(FactoryPanelBehaviour behaviour) {
@@ -34,11 +48,6 @@ public final class ResourceGaugeHelper {
 
 	public static boolean hasConfigurableSettings(FactoryPanelBehaviour behaviour) {
 		return policy(behaviour).hasConfigurableSettings();
-	}
-
-	public static boolean isResourceRestocker(FactoryPanelBehaviour behaviour) {
-		return behaviour.panelBE().restocker
-			&& PackageResources.displayOf(behaviour.getFilter()).isPresent();
 	}
 
 	public static void applyPanelSetting(

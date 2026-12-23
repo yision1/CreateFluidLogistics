@@ -19,7 +19,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
 public final class FactoryGauges {
-
 	private enum Lifecycle {
 		OPEN, BOOTSTRAPPING, FROZEN
 	}
@@ -97,7 +96,7 @@ public final class FactoryGauges {
 				BY_ITEM.putAll(validatedItems);
 				lifecycle = Lifecycle.FROZEN;
 				Create.LOGGER.info("factory gauge registry frozen with {} type(s)", BY_ID.size());
-			} catch (Throwable t) {
+			} catch (RuntimeException | Error t) {
 				BY_ITEM.clear();
 				lifecycle = Lifecycle.OPEN;
 				throw t;

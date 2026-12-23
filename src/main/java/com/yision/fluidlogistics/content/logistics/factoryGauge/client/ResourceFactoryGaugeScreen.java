@@ -17,18 +17,15 @@ import com.simibubi.create.foundation.gui.widget.IconButton;
 import com.simibubi.create.foundation.gui.widget.ScrollInput;
 import com.simibubi.create.foundation.utility.CreateLang;
 import com.yision.fluidlogistics.api.packager.PackageResourceDisplay;
-import com.yision.fluidlogistics.api.packager.PackageResourceTypes;
 import com.yision.fluidlogistics.api.packager.PackageResources;
-import com.yision.fluidlogistics.foundation.gui.LogisticsFluidAmounts;
 import com.yision.fluidlogistics.api.packager.client.PackageResourceClient;
 import com.yision.fluidlogistics.client.FluidLogisticsGuiTextures;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.ResourceFactoryPanelBehaviour;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.ResourceGaugeHelper;
 import com.yision.fluidlogistics.content.logistics.factoryGauge.network.ResourceFactoryGaugeConfigurePacket;
 import com.yision.fluidlogistics.content.logistics.packageResource.client.TableClothResourceDisplay;
+import com.yision.fluidlogistics.foundation.gui.LogisticsFluidAmounts;
 import com.yision.fluidlogistics.foundation.gui.ResourceAmountScrollInput;
-import com.yision.fluidlogistics.infrastructure.config.Config;
-import com.yision.fluidlogistics.registry.AllItems;
 
 import net.createmod.catnip.gui.AbstractSimiScreen;
 import net.createmod.catnip.gui.element.GuiGameElement;
@@ -46,7 +43,6 @@ import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
-
 	private static final int FOOTER_OVERLAP = 3;
 	private static final int FOOTER_EXTRA_HEIGHT = 24;
 
@@ -105,20 +101,19 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 		return restocker ? policy.hasConfigurableSettings() : policy.configurablePromiseLimit();
 	}
 
-	private boolean isFluidGauge() {
-		return behaviour.registeredType()
-			.map(type -> PackageResourceTypes.FLUID.equals(type.resourceTypeId()))
-			.orElse(false);
+	private boolean hasExactTargetInput() {
+		return PackageResources.displayOf(behaviour.getFilter())
+			.map(PackageResourceDisplay::hasExactTargetInput).orElse(false);
 	}
 
 	private boolean hasEnhancementToggle() {
-		return isFluidGauge() && hasEnhancementControls();
+		return hasExactTargetInput() && hasEnhancementControls();
 	}
 
 	private boolean hasFooter() {
 		if (!hasEnhancementControls())
 			return false;
-		return !isFluidGauge() || behaviour.fluidlogistics$enhancementsVisible();
+		return !hasExactTargetInput() || behaviour.fluidlogistics$enhancementsVisible();
 	}
 
 	private int footerExtraHeight() {
@@ -275,7 +270,7 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 		int inputY = y + baseHeight;
 		if (hasRestockThresholdControl()) {
 			restockThresholdInput = createResourceAmountInput(
-				x + 8, inputY, 32, 17, 0, false,
+				x + 8, inputY, 32, 17, 0,
 				behaviour.fluidlogistics$getRestockThreshold(),
 				CreateLang.translateDirect("fluidlogistics.gauge.restock_threshold"), true);
 			addRenderableWidget(restockThresholdInput);
@@ -283,7 +278,7 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 
 		if (hasAdditionalStockControl()) {
 			additionalStockInput = createResourceAmountInput(
-				x + 52, inputY, 32, 17, 0, false,
+				x + 52, inputY, 32, 17, 0,
 				behaviour.fluidlogistics$getAdditionalStock(),
 				CreateLang.translateDirect("fluidlogistics.gauge.request_additional"), true);
 			addRenderableWidget(additionalStockInput);
@@ -293,13 +288,13 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 			int promiseX = restocker ? x + 92 : x + 67;
 			int promiseWidth = restocker ? 32 : 57;
 			promiseLimitInput = createResourceAmountInput(
-				promiseX, inputY, promiseWidth, 17, -1, true,
+				promiseX, inputY, promiseWidth, 17, -1,
 				behaviour.fluidlogistics$getPromiseLimit(),
 				CreateLang.translateDirect("fluidlogistics.gauge.promise_limit"), false);
 			addRenderableWidget(promiseLimitInput);
 		}
 
-		if (isFluidGauge()) {
+		if (hasExactTargetInput()) {
 			targetAmountInput = createTargetAmountInput(x + 145, inputY);
 			addRenderableWidget(targetAmountInput);
 		}
@@ -308,23 +303,8 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 	private ResourceAmountScrollInput createTargetAmountInput(int x, int y) {
 		ResourceAmountScrollInput input = new ResourceAmountScrollInput(x, y, 40, 18);
 		int maximum = behaviour.fluidlogistics$getTargetAmountMaximum();
-		ItemStack key = behaviour.getFilter();
-		input.withRange(0, maximum + 1)
-			.withShiftStep(1)
-			.withStepFunction(context -> {
-				int next = LogisticsFluidAmounts.adjustAmount(key, new PackageResourceDisplay.Adjustment(
-					context.currentValue,
-					context.forward,
-					context.shift,
-					context.control,
-					0,
-					maximum,
-					1,
-					PackageResourceDisplay.Interaction.STOCK_KEEPER))
-					.orElse(context.currentValue);
-				return Math.max(1, Math.abs(next - context.currentValue));
-			})
-			.calling(behaviour::fluidlogistics$setTargetAmount);
+		configureResourceAmountInput(input, 0, maximum, PackageResourceDisplay.Interaction.STOCK_KEEPER);
+		input.calling(behaviour::fluidlogistics$setTargetAmount);
 		input.withSecondaryHeader(() -> CreateLang.text(formatResourceAmount(
 			input.getState(), true, false)).component());
 		input.setState(behaviour.getAmount());
@@ -333,10 +313,11 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 	}
 
 	private ResourceAmountScrollInput createResourceAmountInput(
-		int x, int y, int width, int height, int minValue, boolean allowUnlimited,
+		int x, int y, int width, int height, int minValue,
 		int state, Component title, boolean zeroIsInactive) {
 		ResourceAmountScrollInput input = new ResourceAmountScrollInput(x, y, width, height);
-		configureResourceAmountInput(input, minValue, allowUnlimited);
+		configureResourceAmountInput(input, minValue, policy().maxSettingAmount(),
+			PackageResourceDisplay.Interaction.FACTORY_PANEL);
 		input.withSecondaryHeader(() -> CreateLang.text(formatResourceAmount(
 			input.getState(), zeroIsInactive, false)).component());
 		input.setState(state);
@@ -344,14 +325,13 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 		return input;
 	}
 
-	private void configureResourceAmountInput(ResourceAmountScrollInput input, int minValue,
-		boolean allowUnlimited) {
-		int maximum = policy().maxSettingAmount();
+	private void configureResourceAmountInput(ResourceAmountScrollInput input, int minValue, int maximum,
+		PackageResourceDisplay.Interaction interaction) {
 		ItemStack key = behaviour.getFilter();
-		input.withRange(minValue, maximum + 1)
+		input.withRange(minValue, (int) Math.min(Integer.MAX_VALUE, (long) maximum + 1))
 			.withShiftStep(1)
 			.withStepFunction(context -> {
-				if (allowUnlimited && context.currentValue < 0)
+				if (context.currentValue < 0)
 					return 1;
 				int next = LogisticsFluidAmounts.adjustAmount(key, new PackageResourceDisplay.Adjustment(
 					context.currentValue,
@@ -361,7 +341,7 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 					minValue,
 					maximum,
 					1,
-					PackageResourceDisplay.Interaction.FACTORY_PANEL))
+					interaction))
 					.orElse(context.currentValue);
 				return Math.max(1, Math.abs(next - context.currentValue));
 			});
@@ -520,10 +500,8 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 				.component(),
 			promiseExpiration.getX() + 3, promiseExpiration.getY() + 4, 0xffeeeeee, true);
 
-		ItemStack packageStack = isFluidGauge()
-			? TableClothResourceDisplay.createPackage(behaviour.getFilter(), Config.getFluidPerPackage())
-				.orElseGet(AllItems.FLUID_PACKAGE::asStack)
-			: com.simibubi.create.content.logistics.box.PackageStyles.getDefaultBox();
+		ItemStack packageStack = TableClothResourceDisplay.createPackage(behaviour.getFilter(), Integer.MAX_VALUE)
+			.orElseGet(com.simibubi.create.content.logistics.box.PackageStyles::getDefaultBox);
 		int promiseX = x + 68;
 		int promiseY = y + baseWindowHeight() - 24;
 		graphics.renderItem(packageStack, promiseX, promiseY);
@@ -561,9 +539,8 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 					PackageResourceDisplay.Format.PRECISE)
 					.orElse(Integer.toString(promised));
 				promiseTip = List.of(
-					CreateLang.translate(isFluidGauge()
-						? "fluidlogistics.gauge.promised_fluid"
-						: "gui.factory_panel.promised_items")
+					CreateLang.translate(PackageResources.displayOf(behaviour.getFilter())
+						.map(PackageResourceDisplay::promisedTranslationKey).orElse("gui.factory_panel.promised_items"))
 						.color(ScrollInput.HEADER_RGB)
 						.component(),
 					Component.literal(resourceName.getString() + " x" + amountText),
@@ -806,7 +783,7 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 				BigItemStack itemStack = state.inputConfig().get(i);
 				if (itemStack.stack.isEmpty())
 					return true;
-				itemStack.count = adjustedAmount(itemStack, itemStack.count, scrollY);
+				state.adjustAmount(itemStack, scrollY, hasShiftDown(), hasControlDown());
 				return true;
 			}
 		}
@@ -815,30 +792,11 @@ public class ResourceFactoryGaugeScreen extends AbstractSimiScreen {
 		int outputY = y + 48;
 		if (mouseX >= outputX && mouseX < outputX + 16 && mouseY >= outputY && mouseY < outputY + 16) {
 			BigItemStack outputConfig = state.outputConfig();
-			outputConfig.count = adjustedAmount(outputConfig, outputConfig.count, scrollY);
+			state.adjustAmount(outputConfig, scrollY, hasShiftDown(), hasControlDown());
 			return true;
 		}
 
 		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-	}
-
-	private int adjustedAmount(BigItemStack itemStack, int current, double scrollY) {
-		int maximum = PackageResources.displayOf(itemStack.stack)
-			.map(display -> display.factoryPanelRestockPolicy(itemStack.stack)
-				.maxRequestPerBatch())
-			.orElse(64);
-		int adjusted = LogisticsFluidAmounts.adjustAmount(itemStack.stack,
-			new PackageResourceDisplay.Adjustment(
-				current,
-				scrollY > 0,
-				hasShiftDown(),
-				hasControlDown(),
-				1,
-				maximum,
-				1,
-				PackageResourceDisplay.Interaction.FACTORY_PANEL))
-			.orElse(current + (int) Math.signum(scrollY) * (hasShiftDown() ? 10 : 1));
-		return Math.clamp(adjusted, 1, maximum);
 	}
 
 	@Override

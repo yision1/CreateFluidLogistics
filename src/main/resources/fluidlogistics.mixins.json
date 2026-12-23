@@ -21,6 +21,7 @@
         "kinetics.ChainConveyorConnectionPacketMixin",
         "processing.BasinRecipeMixin",
         "logistics.AttributeFilterItemStackMixin",
+        "logistics.FactoryPanelBehaviourMixin",
         "logistics.FactoryPanelConfigurationPacketMixin",
         "logistics.FactoryGaugeHostBlockMixin",
         "logistics.FactoryGaugeHostBlockEntityMixin",

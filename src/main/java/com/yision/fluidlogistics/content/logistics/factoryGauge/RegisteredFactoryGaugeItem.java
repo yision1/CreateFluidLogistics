@@ -5,8 +5,6 @@ import java.util.Map;
 import org.jetbrains.annotations.Nullable;
 
 import com.simibubi.create.AllBlocks;
-import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBehaviour;
-import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock.PanelSlot;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockEntity;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockItem;
 import com.yision.fluidlogistics.api.factorygauge.FactoryGauges;
@@ -17,6 +15,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
@@ -40,7 +39,8 @@ public class RegisteredFactoryGaugeItem extends FactoryPanelBlockItem {
 	protected BlockState getPlacementState(BlockPlaceContext context) {
 		BlockState state = context.getLevel().getBlockState(context.getClickedPos());
 		if (state.is(getBlock()))
-			return canPlace(context, state) ? state : null;
+			return FactoryGaugeHostHooks.isSupportedHost(context.getLevel().getBlockEntity(context.getClickedPos()))
+				&& canPlace(context, state) ? state : null;
 		return super.getPlacementState(context);
 	}
 
@@ -53,27 +53,19 @@ public class RegisteredFactoryGaugeItem extends FactoryPanelBlockItem {
 					.result())
 				.orElse(InteractionResult.FAIL);
 
+		if (context.getPlayer() == null)
+			return InteractionResult.FAIL;
+
+		BlockState previous = context.getLevel().getBlockState(pos);
+		ItemStack stack = context.getItemInHand();
+		int count = stack.getCount();
 		InteractionResult result = super.place(context);
-		if (!result.consumesAction())
-			return result;
-
-		if (!(context.getLevel().getBlockEntity(context.getClickedPos()) instanceof FactoryPanelBlockEntity be))
-			return result;
-
-		for (PanelSlot slot : PanelSlot.values()) {
-			FactoryPanelBehaviour behaviour = be.panels.get(slot);
-			if (behaviour == null || !behaviour.isActive())
-				continue;
-
-			ResourceFactoryPanelBehaviour resource = FactoryGaugeHostHooks.ensureResourceBehaviour(be, slot);
-			if (resource.isResourceGauge())
-				continue;
-
-			resource.setGaugeTypeId(gaugeTypeId);
-			be.notifyUpdate();
-			break;
+		if (result.consumesAction() && context.getLevel().getBlockEntity(pos) instanceof FactoryPanelBlockEntity be
+			&& FactoryGaugeHostHooks.isSupportedHost(be) && be.activePanels() == 0) {
+			context.getLevel().setBlockAndUpdate(pos, previous);
+			stack.setCount(count);
+			return InteractionResult.FAIL;
 		}
-
 		return result;
 	}
 

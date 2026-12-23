@@ -7,6 +7,7 @@ import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock.Pane
 import com.simibubi.create.foundation.utility.CreateLang;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 
 @ApiStatus.Internal
@@ -38,6 +39,32 @@ public final class ResourceFactoryGaugeNbt {
 		stateTag.putInt("AdditionalStock", additionalStock);
 		stateTag.putBoolean(ENHANCEMENTS_VISIBLE_KEY, enhancementsVisible);
 		panelTag.put(STATE_KEY, stateTag);
+	}
+
+	static void readResourceState(CompoundTag rawSlotTag, ResourceFactoryPanelBehaviour panel) {
+		CompoundTag stateTag = rawSlotTag.getCompound(STATE_KEY);
+
+		int threshold = stateTag.contains("RestockThreshold", Tag.TAG_INT) ? stateTag.getInt("RestockThreshold")
+			: ResourceGaugeHelper.DEFAULT_RESTOCK_THRESHOLD;
+		int promiseLimit = stateTag.contains("PromiseLimit", Tag.TAG_INT) ? stateTag.getInt("PromiseLimit")
+			: ResourceGaugeHelper.DEFAULT_PROMISE_LIMIT;
+		int additionalStock = stateTag.contains("AdditionalStock", Tag.TAG_INT) ? stateTag.getInt("AdditionalStock")
+			: ResourceGaugeHelper.DEFAULT_ADDITIONAL_STOCK;
+
+		panel.fluidlogistics$setRestockThreshold(threshold);
+		panel.fluidlogistics$setPromiseLimit(promiseLimit);
+		panel.fluidlogistics$setAdditionalStock(additionalStock);
+		panel.fluidlogistics$setEnhancementsVisible(stateTag.getBoolean(ENHANCEMENTS_VISIBLE_KEY));
+
+		int remainingAdditionalStock = stateTag.contains("RemainingAdditionalStock", Tag.TAG_INT)
+			? stateTag.getInt("RemainingAdditionalStock")
+			: ResourceGaugeHelper.DEFAULT_ADDITIONAL_STOCK;
+		panel.resourceRuntime.remainingAdditionalStock = ResourceGaugeHelper.policy(panel)
+			.clampAdditionalStock(remainingAdditionalStock);
+		panel.resourceRuntime.lastStored = stateTag.getInt("LastStored");
+		panel.resourceRuntime.lastPromised = stateTag.getInt("LastPromised");
+		panel.resourceRuntime.lastUnloadedLinks = stateTag.getInt("LastUnloadedLinks");
+		panel.resourceRuntime.requestTimer = stateTag.getInt("RequestTimer");
 	}
 
 	public static void writeRuntimeState(CompoundTag panelTag, ResourceFactoryGaugeRuntime runtime) {

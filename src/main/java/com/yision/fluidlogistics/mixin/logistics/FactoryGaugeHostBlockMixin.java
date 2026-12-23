@@ -1,10 +1,15 @@
 package com.yision.fluidlogistics.mixin.logistics;
 
+import java.util.UUID;
+
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock;
 import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlock.PanelSlot;
@@ -40,7 +45,21 @@ public abstract class FactoryGaugeHostBlockMixin {
 
 		BlockState state = context.getLevel().getBlockState(context.getClickedPos());
 		if (state.is((FactoryPanelBlock) (Object) this))
-			cir.setReturnValue(state);
+			cir.setReturnValue(FactoryGaugeHostHooks.isSupportedHost(
+				context.getLevel().getBlockEntity(context.getClickedPos())) ? state : null);
+	}
+
+	@WrapOperation(method = "lambda$setPlacedBy$1", at = @At(value = "INVOKE",
+		target = "Lcom/simibubi/create/content/logistics/factoryBoard/FactoryPanelBlockEntity;addPanel("
+			+ "Lcom/simibubi/create/content/logistics/factoryBoard/FactoryPanelBlock$PanelSlot;Ljava/util/UUID;)Z"),
+		remap = false)
+	private static boolean fluidlogistics$placeInitialGauge(FactoryPanelBlockEntity host, PanelSlot slot,
+		UUID network, Operation<Boolean> original, @Local(argsOnly = true) ItemStack stack) {
+		FactoryGaugeType type = FactoryGauges.findByItem(stack.getItem()).orElse(null);
+		if (type == null)
+			return original.call(host, slot, network);
+		return FactoryGaugeHostHooks.addPanelOfType(host, slot, type.id(),
+			() -> original.call(host, slot, network));
 	}
 
 	public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level,

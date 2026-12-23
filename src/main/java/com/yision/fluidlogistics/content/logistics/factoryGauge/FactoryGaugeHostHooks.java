@@ -1,9 +1,11 @@
 package com.yision.fluidlogistics.content.logistics.factoryGauge;
 
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 
 import org.jetbrains.annotations.Nullable;
 
+import com.simibubi.create.AllBlockEntityTypes;
 import com.simibubi.create.AllBlocks;
 import com.simibubi.create.AllSoundEvents;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
@@ -15,6 +17,7 @@ import com.simibubi.create.content.logistics.factoryBoard.FactoryPanelBlockItem;
 import com.simibubi.create.content.logistics.packagerLink.LogisticallyLinkedBlockItem;
 import com.simibubi.create.foundation.utility.CreateLang;
 import com.yision.fluidlogistics.api.factorygauge.FactoryGaugeType;
+import com.yision.fluidlogistics.api.factorygauge.FactoryGauges;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -37,39 +40,102 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.BlockEvent;
 
 public final class FactoryGaugeHostHooks {
-
 	private FactoryGaugeHostHooks() {
 		throw new AssertionError("This class should not be instantiated");
 	}
 
-	public static ResourceFactoryPanelBehaviour ensureResourceBehaviour(
-		FactoryPanelBlockEntity be, PanelSlot slot) {
-		FactoryPanelBehaviour existing = be.panels.get(slot);
-		if (existing instanceof ResourceFactoryPanelBehaviour resource)
-			return resource;
-
-		ResourceFactoryPanelBehaviour replacement = ResourceFactoryPanelBehaviour.migrateRuntimeState(be, slot,
-			existing);
-		be.panels.put(slot, replacement);
-		be.attachBehaviourLate(replacement);
-		be.setChanged();
-		return replacement;
+	public static boolean isSupportedHost(@Nullable BlockEntity host) {
+		return host instanceof FactoryPanelBlockEntity && !host.isRemoved()
+			&& host.getType() == AllBlockEntityTypes.FACTORY_PANEL.get()
+			&& AllBlocks.FACTORY_GAUGE.has(host.getBlockState());
 	}
 
 	public static boolean addPanelOfType(FactoryPanelBlockEntity be, PanelSlot slot,
 		UUID frequency, ResourceLocation typeId) {
-		ResourceFactoryPanelBehaviour behaviour = ensureResourceBehaviour(be, slot);
-		boolean added = be.addPanel(slot, frequency);
-		if (added)
-			behaviour.setGaugeTypeId(typeId);
-		return added;
+		return addPanelOfType(be, slot, typeId, () -> be.addPanel(slot, frequency));
+	}
+
+	public static boolean addPanelOfType(FactoryPanelBlockEntity be, PanelSlot slot,
+		ResourceLocation typeId, BooleanSupplier activate) {
+		if (!isSupportedHost(be) || FactoryGauges.get(typeId).isEmpty())
+			return false;
+		FactoryPanelBehaviour previous = be.panels.get(slot);
+		var slotType = FactoryPanelBehaviour.getTypeForSlot(slot);
+		if (previous == null || previous.isActive() || be.getBehaviour(slotType) != previous)
+			return false;
+
+		ResourceFactoryPanelBehaviour panel;
+		if (previous instanceof ResourceFactoryPanelBehaviour resource) {
+			panel = resource;
+		} else {
+			if (previous.getClass() != FactoryPanelBehaviour.class)
+				return false;
+			panel = new ResourceFactoryPanelBehaviour(be, slot);
+			attachInitialPanel(be, slot, panel);
+		}
+
+		UUID network = panel.network;
+		if (!activate.getAsBoolean() || !panel.isActive() || be.panels.get(slot) != panel
+			|| be.getBehaviour(slotType) != panel) {
+			if (panel.isActive())
+				panel.disable();
+			panel.setNetwork(network);
+			if (panel != previous && be.panels.get(slot) == panel && be.getBehaviour(slotType) == panel)
+				attachInitialPanel(be, slot, previous);
+			return false;
+		}
+		panel.setGaugeTypeId(typeId);
+		be.notifyUpdate();
+		return true;
+	}
+
+	private static void attachInitialPanel(FactoryPanelBlockEntity be, PanelSlot slot, FactoryPanelBehaviour panel) {
+		be.removeBehaviour(FactoryPanelBehaviour.getTypeForSlot(slot));
+		be.panels.put(slot, panel);
+		be.attachBehaviourLate(panel);
 	}
 
 	public static ItemInteractionResult useRegisteredGaugeOnExistingHost(
 		FactoryGaugeType type, ItemStack stack, BlockState state, Level level, BlockPos pos,
 		Player player, InteractionHand hand, BlockHitResult hitResult) {
-		return useGaugeOnExistingHost(stack, state, level, pos, player, hand, hitResult,
-			(be, slot, network) -> addPanelOfType(be, slot, network, type.id()));
+		if (!(level.getBlockEntity(pos) instanceof FactoryPanelBlockEntity be) || !isSupportedHost(be))
+			return ItemInteractionResult.FAIL;
+		if (level.isClientSide())
+			return ItemInteractionResult.SUCCESS;
+		if (player == null)
+			return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+
+		if (!FactoryPanelBlockItem.isTuned(stack)) {
+			AllSoundEvents.DENY.playOnServer(level, pos);
+			player.displayClientMessage(CreateLang.translate("factory_panel.tune_before_placing")
+				.component(), true);
+			return ItemInteractionResult.FAIL;
+		}
+
+		Vec3 location = hitResult.getLocation();
+		if (location == null)
+			return ItemInteractionResult.SUCCESS;
+
+		PanelSlot slot = FactoryPanelBlock.getTargetedSlot(pos, state, location);
+		FactoryPanelBehaviour existing = be.panels.get(slot);
+		if (existing != null && existing.isActive())
+			return ItemInteractionResult.SUCCESS;
+
+		UUID network = LogisticallyLinkedBlockItem
+			.networkFromStack(FactoryPanelBlockItem.fixCtrlCopiedStack(stack.copy()));
+		if (!addPanelOfType(be, slot, network, type.id()))
+			return ItemInteractionResult.SUCCESS;
+
+		player.displayClientMessage(CreateLang.translateDirect("logistically_linked.connected"), true);
+		level.playSound(null, pos, state.getSoundType()
+			.getPlaceSound(), SoundSource.BLOCKS, 1.0f, 1.0f);
+		if (!player.isCreative()) {
+			stack.shrink(1);
+			if (stack.isEmpty())
+				player.setItemInHand(hand, ItemStack.EMPTY);
+		}
+
+		return ItemInteractionResult.SUCCESS;
 	}
 
 	public static ItemInteractionResult useRegisteredGaugeOnExistingHost(
@@ -88,67 +154,15 @@ public final class FactoryGaugeHostHooks {
 
 		BlockPos clickedPos = context.getClickedPos();
 		Level level = context.getLevel();
-		if (AllBlocks.FACTORY_GAUGE.has(level.getBlockState(clickedPos)))
+		if (isSupportedHost(level.getBlockEntity(clickedPos)))
 			return context.isSecondaryUseActive() ? null : clickedPos;
 
 		BlockPos adjacentPos = clickedPos.relative(context.getClickedFace());
-		return AllBlocks.FACTORY_GAUGE.has(level.getBlockState(adjacentPos)) ? adjacentPos : null;
+		return isSupportedHost(level.getBlockEntity(adjacentPos)) ? adjacentPos : null;
 	}
 
 	private static BlockHitResult hitResultForHost(UseOnContext context, BlockPos pos) {
 		return new BlockHitResult(context.getClickLocation(), context.getClickedFace(), pos, context.isInside());
-	}
-
-	private interface PanelAdder {
-		boolean add(FactoryPanelBlockEntity be, PanelSlot slot, UUID network);
-	}
-
-	private static ItemInteractionResult useGaugeOnExistingHost(
-		ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
-		InteractionHand hand, BlockHitResult hitResult, PanelAdder adder) {
-		if (level.isClientSide())
-			return ItemInteractionResult.SUCCESS;
-		if (player == null)
-			return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-
-		if (!FactoryPanelBlockItem.isTuned(stack)) {
-			AllSoundEvents.DENY.playOnServer(level, pos);
-			player.displayClientMessage(CreateLang.translate("factory_panel.tune_before_placing")
-				.component(), true);
-			return ItemInteractionResult.FAIL;
-		}
-
-		Vec3 location = hitResult.getLocation();
-		if (location == null)
-			return ItemInteractionResult.SUCCESS;
-
-		if (!(level.getBlockEntity(pos) instanceof FactoryPanelBlockEntity be))
-			return ItemInteractionResult.SUCCESS;
-
-		PanelSlot slot = FactoryPanelBlock.getTargetedSlot(pos, state, location);
-		FactoryPanelBehaviour existing = be.panels.get(slot);
-		if (existing != null && existing.isActive())
-			return ItemInteractionResult.SUCCESS;
-
-		UUID network = LogisticallyLinkedBlockItem
-			.networkFromStack(FactoryPanelBlockItem.fixCtrlCopiedStack(stack));
-		if (!adder.add(be, slot, network))
-			return ItemInteractionResult.SUCCESS;
-
-		player.displayClientMessage(CreateLang.translateDirect("logistically_linked.connected"), true);
-		level.playSound(null, pos, state.getSoundType()
-			.getPlaceSound(), SoundSource.BLOCKS, 1.0f, 1.0f);
-		if (!player.isCreative()) {
-			stack.shrink(1);
-			if (stack.isEmpty())
-				player.setItemInHand(hand, ItemStack.EMPTY);
-		}
-
-		be.setChanged();
-		be.redraw = true;
-		be.lastShape = null;
-		be.notifyUpdate();
-		return ItemInteractionResult.SUCCESS;
 	}
 
 	public static InteractionResult removePanel(ServerLevel level, BlockPos pos, PanelSlot slot, Player player) {
@@ -169,8 +183,6 @@ public final class FactoryGaugeHostHooks {
 			return InteractionResult.SUCCESS;
 
 		boolean destroyHost = be.activePanels() == 0;
-		if (!destroyHost)
-			replaceInactiveBehaviour(be, slot);
 
 		if (!player.isCreative())
 			player.getInventory()
@@ -181,13 +193,6 @@ public final class FactoryGaugeHostHooks {
 			level.destroyBlock(pos, false);
 
 		return InteractionResult.SUCCESS;
-	}
-
-	private static void replaceInactiveBehaviour(FactoryPanelBlockEntity be, PanelSlot slot) {
-		be.removeBehaviour(FactoryPanelBehaviour.getTypeForSlot(slot));
-		ResourceFactoryPanelBehaviour replacement = new ResourceFactoryPanelBehaviour(be, slot);
-		be.panels.put(slot, replacement);
-		be.attachBehaviourLate(replacement);
 	}
 
 	public static boolean isRemovableResourceSlot(BlockEntity blockEntity, PanelSlot slot) {
