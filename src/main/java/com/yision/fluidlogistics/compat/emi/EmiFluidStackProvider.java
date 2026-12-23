@@ -1,13 +1,8 @@
 package com.yision.fluidlogistics.compat.emi;
 
-import com.simibubi.create.content.logistics.filter.AttributeFilterScreen;
-import com.simibubi.create.content.logistics.filter.FilterScreen;
-import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterScreen;
 import com.simibubi.create.content.logistics.stockTicker.StockKeeperRequestScreen;
-import com.yision.fluidlogistics.content.equipment.handPointer.filter.HandPointerFilterScreen;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
 
-import dev.emi.emi.api.EmiStackProvider;
 import dev.emi.emi.api.neoforge.NeoForgeEmiStack;
 import dev.emi.emi.api.stack.EmiStack;
 import dev.emi.emi.api.stack.EmiStackInteraction;
@@ -40,56 +35,6 @@ public final class EmiFluidStackProvider {
 			}
 		}
 		return EmiStackInteraction.EMPTY;
-	}
-
-	public static class ResourceGaugeSetFilter
-		implements
-		EmiStackProvider<
-			com.yision.fluidlogistics.content.logistics.factoryGauge.client.ResourceFactoryGaugeSetFilterScreen> {
-		public static final ResourceGaugeSetFilter INSTANCE = new ResourceGaugeSetFilter();
-
-		@Override
-		public EmiStackInteraction getStackAt(
-			com.yision.fluidlogistics.content.logistics.factoryGauge.client.ResourceFactoryGaugeSetFilterScreen screen,
-			int x, int y) {
-			return forGhostSlotScreen(screen, x, y);
-		}
-	}
-
-	public static class Filter implements EmiStackProvider<FilterScreen> {
-		public static final Filter INSTANCE = new Filter();
-
-		@Override
-		public EmiStackInteraction getStackAt(FilterScreen screen, int x, int y) {
-			return forGhostSlotScreen(screen, x, y);
-		}
-	}
-
-	public static class AttributeFilter implements EmiStackProvider<AttributeFilterScreen> {
-		public static final AttributeFilter INSTANCE = new AttributeFilter();
-
-		@Override
-		public EmiStackInteraction getStackAt(AttributeFilterScreen screen, int x, int y) {
-			return forGhostSlotScreen(screen, x, y);
-		}
-	}
-
-	public static class RedstoneRequester implements EmiStackProvider<RedstoneRequesterScreen> {
-		public static final RedstoneRequester INSTANCE = new RedstoneRequester();
-
-		@Override
-		public EmiStackInteraction getStackAt(RedstoneRequesterScreen screen, int x, int y) {
-			return forGhostSlotScreen(screen, x, y);
-		}
-	}
-
-	public static class HandPointerFilter implements EmiStackProvider<HandPointerFilterScreen> {
-		public static final HandPointerFilter INSTANCE = new HandPointerFilter();
-
-		@Override
-		public EmiStackInteraction getStackAt(HandPointerFilterScreen screen, int x, int y) {
-			return forGhostSlotScreen(screen, x, y);
-		}
 	}
 
 	static EmiStackInteraction forStockKeeper(StockKeeperRequestScreen screen, int x, int y) {

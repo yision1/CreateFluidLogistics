@@ -10,6 +10,7 @@ import com.simibubi.create.Create;
 import com.simibubi.create.compat.jei.ConversionRecipe;
 import com.simibubi.create.compat.jei.category.CreateRecipeCategory;
 import com.simibubi.create.compat.jei.category.ProcessingViaFanCategory;
+import com.simibubi.create.content.logistics.BigItemStack;
 import com.simibubi.create.content.logistics.filter.AbstractFilterScreen;
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterScreen;
 import com.simibubi.create.content.processing.basin.BasinRecipe;
@@ -30,6 +31,7 @@ import com.yision.fluidlogistics.registry.AllItems;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.constants.VanillaTypes;
+import mezz.jei.api.neoforge.NeoForgeTypes;
 import mezz.jei.api.recipe.RecipeType;
 import mezz.jei.api.registration.IAdvancedRegistration;
 import mezz.jei.api.registration.IGuiHandlerRegistration;
@@ -71,6 +73,8 @@ public class FluidLogisticsJEI implements IModPlugin {
 			.set(slotIndex, FluidAmountHelper.DEFAULT_FLUID_REQUEST_AMOUNT));
 
 	public FluidLogisticsJEI() {
+		JeiResourceIngredients.register(NeoForgeTypes.FLUID_STACK, fluid ->
+			new BigItemStack(FluidPackageResourceType.createFluidKey(fluid), fluid.getAmount()));
 		JeiResourceIngredients.registerHoverIngredient(FluidPackageResourceType.FLUID, FluidPackageResourceType::getFluid);
 	}
 

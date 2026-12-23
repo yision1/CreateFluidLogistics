@@ -1,4 +1,4 @@
-package com.yision.fluidlogistics.mixin.client;
+package com.yision.fluidlogistics.mixin.client.jei;
 
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -24,7 +24,6 @@ import net.minecraft.network.chat.Component;
 
 @Mixin(BasinCategory.class)
 public abstract class BasinCategoryMixin {
-
 	@Unique
 	private static final int FLUIDLOGISTICS$COOLING_COLOR = 0x3F76C5;
 
@@ -71,8 +70,9 @@ public abstract class BasinCategoryMixin {
 
 	@ModifyArgs(method = "draw(Lcom/simibubi/create/content/processing/basin/BasinRecipe;"
 		+ "Lmezz/jei/api/gui/ingredient/IRecipeSlotsView;"
-		+ "Lnet/minecraft/client/gui/GuiGraphics;DD)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;"
-			+ "Lnet/minecraft/network/chat/Component;IIIZ)I"), remap = false)
+		+ "Lnet/minecraft/client/gui/GuiGraphics;DD)V", at = @At(value = "INVOKE",
+			target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;"
+				+ "Lnet/minecraft/network/chat/Component;IIIZ)I"), remap = false)
 	private void fluidlogistics$replaceCoolingRequirement(Args args) {
 		if (!fluidlogistics$coolingRecipe)
 			return;

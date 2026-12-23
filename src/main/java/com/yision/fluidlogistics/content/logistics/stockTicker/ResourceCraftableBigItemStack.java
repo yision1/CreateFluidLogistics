@@ -7,9 +7,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.level.Level;
 
-public class FluidCraftableBigItemStack extends CraftableBigItemStack {
+public class ResourceCraftableBigItemStack extends CraftableBigItemStack {
 
-	public FluidCraftableBigItemStack(ItemStack stack, Recipe<?> recipe) {
+	public ResourceCraftableBigItemStack(ItemStack stack, Recipe<?> recipe) {
 		super(stack, recipe);
 	}
 

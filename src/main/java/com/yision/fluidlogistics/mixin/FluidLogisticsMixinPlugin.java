@@ -8,18 +8,14 @@ import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 public class FluidLogisticsMixinPlugin implements IMixinConfigPlugin {
-
 	private static final String JEI_RUNTIME_CLASS = "mezz.jei.api.runtime.IJeiRuntime";
 
-	private static final Set<String> JEI_ONLY_MIXINS = Set.of(
-		"com.yision.fluidlogistics.mixin.client.jei.StockKeeperGuiContainerHandlerMixin",
-		"com.yision.fluidlogistics.mixin.client.StockKeeperTransferHandlerMixin",
-		"com.yision.fluidlogistics.mixin.client.BasinCategoryMixin");
-
+	private String jeiMixinPrefix;
 	private boolean jeiLoaded;
 
 	@Override
 	public void onLoad(String mixinPackage) {
+		jeiMixinPrefix = mixinPackage + ".client.jei.";
 		jeiLoaded = isClassPresent(JEI_RUNTIME_CLASS);
 	}
 
@@ -30,10 +26,7 @@ public class FluidLogisticsMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-		if (JEI_ONLY_MIXINS.contains(mixinClassName)) {
-			return jeiLoaded;
-		}
-		return true;
+		return jeiLoaded || !mixinClassName.startsWith(jeiMixinPrefix);
 	}
 
 	@Override

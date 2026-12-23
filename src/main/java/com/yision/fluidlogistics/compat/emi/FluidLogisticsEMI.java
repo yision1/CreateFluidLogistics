@@ -50,12 +50,11 @@ public class FluidLogisticsEMI implements EmiPlugin {
 		registry.addDragDropHandler(RedstoneRequesterScreen.class, REDSTONE_REQUESTER_DRAG_DROP);
 		registry.addDragDropHandler(HandPointerFilterScreen.class, HAND_POINTER_DRAG_DROP);
 
-		registry.addStackProvider(FilterScreen.class, EmiFluidStackProvider.Filter.INSTANCE);
-		registry.addStackProvider(AttributeFilterScreen.class, EmiFluidStackProvider.AttributeFilter.INSTANCE);
-		registry.addStackProvider(ResourceFactoryGaugeSetFilterScreen.class,
-			EmiFluidStackProvider.ResourceGaugeSetFilter.INSTANCE);
-		registry.addStackProvider(RedstoneRequesterScreen.class, EmiFluidStackProvider.RedstoneRequester.INSTANCE);
-		registry.addStackProvider(HandPointerFilterScreen.class, EmiFluidStackProvider.HandPointerFilter.INSTANCE);
+		registry.addStackProvider(FilterScreen.class, EmiFluidStackProvider::forGhostSlotScreen);
+		registry.addStackProvider(AttributeFilterScreen.class, EmiFluidStackProvider::forGhostSlotScreen);
+		registry.addStackProvider(ResourceFactoryGaugeSetFilterScreen.class, EmiFluidStackProvider::forGhostSlotScreen);
+		registry.addStackProvider(RedstoneRequesterScreen.class, EmiFluidStackProvider::forGhostSlotScreen);
+		registry.addStackProvider(HandPointerFilterScreen.class, EmiFluidStackProvider::forGhostSlotScreen);
 		registry.addStackProvider(StockKeeperRequestScreen.class, EmiFluidStackProvider::forStockKeeper);
 	}
 }

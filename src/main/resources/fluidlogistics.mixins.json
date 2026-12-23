@@ -39,7 +39,7 @@
         "client.ChainConveyorRendererMixin",
         "client.ChainConveyorInteractionHandlerMixin",
         "client.BlueprintOverlayRendererMixin",
-        "client.BasinCategoryMixin",
+        "client.jei.BasinCategoryMixin",
         "client.ClipboardScreenMixin",
         "client.CreativeModeInventoryScreenAccessor",
         "client.CreativeModeItemPickerMenuAccessor",
@@ -55,7 +55,7 @@
         "client.PackagePortTargetSelectionHandlerMixin",
         "client.SchematicHandlerMixin",
         "client.jei.StockKeeperGuiContainerHandlerMixin",
-        "client.StockKeeperTransferHandlerMixin",
+        "client.jei.StockKeeperTransferHandlerMixin",
         "client.StockKeeperRequestScreenMixin",
         "client.TableClothBlockEntityMixin"
     ],
