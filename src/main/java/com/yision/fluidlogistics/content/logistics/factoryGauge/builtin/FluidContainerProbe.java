@@ -4,11 +4,11 @@ import java.util.Optional;
 
 import org.jetbrains.annotations.ApiStatus;
 
-import com.simibubi.create.content.fluids.transfer.GenericItemEmptying;
 import com.simibubi.create.content.logistics.filter.FilterItem;
 import com.yision.fluidlogistics.api.factorygauge.FactoryGaugeFilterResolver;
 import com.yision.fluidlogistics.api.packager.PackageResources;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
+import com.yision.fluidlogistics.foundation.fluid.FluidFilterHelper;
 
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -17,7 +17,6 @@ import net.neoforged.neoforge.fluids.FluidStack;
 
 @ApiStatus.Internal
 public final class FluidContainerProbe implements FactoryGaugeFilterResolver {
-
 	public static final FluidContainerProbe INSTANCE = new FluidContainerProbe();
 
 	private FluidContainerProbe() {
@@ -29,23 +28,20 @@ public final class FluidContainerProbe implements FactoryGaugeFilterResolver {
 			|| candidateCopy.getItem() instanceof FilterItem)
 			return Optional.empty();
 
-		if (PackageResources.findType(candidateCopy)
-			.map(type -> type.id()
-				.equals(FluidPackageResourceType.FLUID))
-			.orElse(false))
+		if (isFluidKey(candidateCopy))
 			return Optional.of(candidateCopy.copyWithCount(1));
 
-		ItemStack probeStack = candidateCopy.copyWithCount(1);
-		if (!GenericItemEmptying.canItemBeEmptied(level, probeStack))
-			return Optional.empty();
-		FluidStack fluid = GenericItemEmptying.emptyItem(level, probeStack, true).getFirst();
+		FluidStack fluid = FluidFilterHelper.resolveFluid(level, candidateCopy);
 		if (fluid.isEmpty())
 			return Optional.empty();
 
 		ItemStack key = FluidPackageResourceType.createFluidKey(fluid.copyWithAmount(1));
-		return PackageResources.findType(key)
-			.filter(type -> type.id()
-				.equals(FluidPackageResourceType.FLUID))
-			.map(ignored -> key);
+		return isFluidKey(key) ? Optional.of(key) : Optional.empty();
+	}
+
+	private static boolean isFluidKey(ItemStack stack) {
+		return PackageResources.findType(stack)
+			.map(type -> type.id().equals(FluidPackageResourceType.FLUID))
+			.orElse(false);
 	}
 }

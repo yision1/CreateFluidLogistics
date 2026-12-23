@@ -1,15 +1,14 @@
 package com.yision.fluidlogistics.client.event;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.simibubi.create.content.fluids.transfer.GenericItemEmptying;
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterMenu;
 import com.simibubi.create.content.logistics.redstoneRequester.RedstoneRequesterScreen;
 import com.yision.fluidlogistics.api.packager.client.PackageResourceClient;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageResourceType;
+import com.yision.fluidlogistics.foundation.fluid.FluidFilterHelper;
 import com.yision.fluidlogistics.content.logistics.redstoneRequester.RedstoneRequesterAmountsAccess;
 import com.yision.fluidlogistics.foundation.fluid.FluidAmountHelper;
 
-import net.createmod.catnip.data.Pair;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -86,19 +85,14 @@ public final class FluidSlotClickHandler {
 	private static boolean handleRedstoneRequester(RedstoneRequesterScreen screen, Slot slot) {
 		RedstoneRequesterMenu menu = screen.getMenu();
 		ItemStack carried = menu.getCarried();
-		if (carried.isEmpty() || !GenericItemEmptying.canItemBeEmptied(menu.contentHolder.getLevel(), carried)) {
-			return false;
-		}
-
-		Pair<FluidStack, ItemStack> emptyResult = GenericItemEmptying.emptyItem(menu.contentHolder.getLevel(), carried,
-			true);
-		if (emptyResult.getFirst().isEmpty()) {
+		FluidStack fluid = FluidFilterHelper.resolveFluid(menu.contentHolder.getLevel(), carried);
+		if (fluid.isEmpty()) {
 			return false;
 		}
 
 		int slotIndex = slot.getSlotIndex();
 		PackageResourceClient.submitGhostItem(
-			menu, slotIndex, FluidPackageResourceType.createFluidKey(emptyResult.getFirst()));
+			menu, slotIndex, FluidPackageResourceType.createFluidKey(fluid));
 		((RedstoneRequesterAmountsAccess) screen).fluidlogistics$getAmounts()
 			.set(slotIndex, FluidAmountHelper.DEFAULT_FLUID_REQUEST_AMOUNT);
 		return true;

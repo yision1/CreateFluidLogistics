@@ -8,6 +8,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.simibubi.create.content.logistics.filter.FilterItemStack;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageContentHelper;
+import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidPackageItem;
 import com.yision.fluidlogistics.content.logistics.fluidPackage.FluidProxyRegistry;
 
 import net.minecraft.world.item.ItemStack;
@@ -26,12 +28,14 @@ public abstract class FilterItemStackFluidMixin {
 	private FluidStack filterFluidStack;
 
 	@Inject(method = "resolveFluid", at = @At("HEAD"), cancellable = true)
-	private void fluidlogistics$resolveProxyFluid(Level world, CallbackInfo ci) {
-		if (!FluidProxyRegistry.isProxy(filterItemStack)) {
+	private void fluidlogistics$resolveFluid(Level world, CallbackInfo ci) {
+		boolean proxy = FluidProxyRegistry.isProxy(filterItemStack);
+		if (!proxy && !FluidPackageItem.isFluidPackage(filterItemStack)) {
 			return;
 		}
 		if (!fluidExtracted) {
-			filterFluidStack = FluidProxyRegistry.getFluid(filterItemStack);
+			filterFluidStack = proxy ? FluidProxyRegistry.getFluid(filterItemStack)
+				: FluidPackageContentHelper.getContainedFluid(filterItemStack);
 			fluidExtracted = true;
 		}
 		ci.cancel();
