@@ -64,13 +64,24 @@ public class LogisticsSelectionHandler {
 	private static BlockPos cacheCenter;
 	private static int lastScanTick = -SCAN_INTERVAL;
 	private static int hoverStatusUpdateCounter;
-	private static HighlightTarget statusTarget;
-	private static UUID statusNetworkId;
 	private static int statusRequestId;
-	private static int statusRequestTicks;
-	private static int statusAge;
-	private static HandPointerNetworkStatusPacket.Response networkStatus;
+	private static NetworkStatus status;
 	private static final Map<HighlightTarget, PendingMembership> pendingMembership = new HashMap<>();
+
+	private static final class NetworkStatus {
+		final HighlightTarget target;
+		final UUID networkId;
+		final int requestId;
+		int requestTicks;
+		int age;
+		HandPointerNetworkStatusPacket.Response response;
+
+		NetworkStatus(HighlightTarget target, UUID networkId) {
+			this.target = target;
+			this.networkId = networkId;
+			requestId = ++statusRequestId;
+		}
+	}
 
 	private record HighlightTarget(BlockPos pos, FactoryPanelBlock.PanelSlot slot) {
 		private HighlightTarget {
@@ -124,35 +135,22 @@ public class LogisticsSelectionHandler {
 		nearbyLogisticsCache.clear();
 		pendingMembership.clear();
 		cacheCenter = null;
+		lastScanTick = -SCAN_INTERVAL;
 		clearHoverPreview();
 		Outliner.getInstance().remove("HandPointerLogisticsHighlight");
 	}
 
-	public static void clearPendingMembership() {
-		pendingMembership.clear();
-	}
-
 	public static void clearHoverPreview() {
 		hoverStatusUpdateCounter = 0;
-		clearNetworkStatus();
-	}
-
-	private static void clearNetworkStatus() {
-		statusTarget = null;
-		statusNetworkId = null;
-		networkStatus = null;
-		statusRequestTicks = 0;
-		statusAge = 0;
-		statusRequestId++;
+		status = null;
 	}
 
 	public static void receiveNetworkStatus(HandPointerNetworkStatusPacket.Response response) {
-		if (statusTarget == null || response.requestId() != statusRequestId
-			|| !response.networkId().equals(statusNetworkId)) {
+		if (status == null || response.requestId() != status.requestId
+			|| !response.networkId().equals(status.networkId))
 			return;
-		}
-		networkStatus = response;
-		statusAge = 0;
+		status.response = response;
+		status.age = 0;
 	}
 
 	public static boolean isLogisticsBlockEntity(BlockEntity be) {
@@ -261,7 +259,7 @@ public class LogisticsSelectionHandler {
 			return;
 		}
 
-		clearNetworkStatus();
+		status = null;
 		boolean sameNetwork = selectedNetworkId.equals(hoveredNetwork);
 		int color = sameNetwork ? STATUS_INVALID_COLOR : STATUS_CONNECTABLE_COLOR;
 		if (resolved.get().panel() != null && !player.isShiftKeyDown()) {
@@ -275,23 +273,22 @@ public class LogisticsSelectionHandler {
 	}
 
 	private static void displayNetworkStatus(LocalPlayer player, HighlightTarget target, UUID networkId) {
-		if (!target.equals(statusTarget) || !networkId.equals(statusNetworkId)) {
-			clearHoverPreview();
-			statusTarget = target;
-			statusNetworkId = networkId;
+		if (status == null || !target.equals(status.target) || !networkId.equals(status.networkId)) {
+			hoverStatusUpdateCounter = 0;
+			status = new NetworkStatus(target, networkId);
 		}
-		if (statusRequestTicks-- <= 0) {
+		if (status.requestTicks-- <= 0) {
 			FactoryPanelBlock.PanelSlot slot = target.panelSlot()
 				? target.slot() : FactoryPanelBlock.PanelSlot.BOTTOM_LEFT;
 			CatnipServices.NETWORK.sendToServer(
-				new HandPointerNetworkStatusPacket(target.pos(), slot, statusRequestId));
-			statusRequestTicks = NETWORK_STATUS_INTERVAL - 1;
+				new HandPointerNetworkStatusPacket(target.pos(), slot, status.requestId));
+			status.requestTicks = NETWORK_STATUS_INTERVAL - 1;
 		}
-		if (networkStatus == null || ++statusAge > NETWORK_STATUS_TIMEOUT) {
+		if (status.response == null || ++status.age > NETWORK_STATUS_TIMEOUT) {
 			return;
 		}
 
-		GlobalPos unloadedLink = networkStatus.unloadedLink();
+		GlobalPos unloadedLink = status.response.unloadedLink();
 		if (unloadedLink != null) {
 			BlockPos pos = unloadedLink.pos();
 			sendHoverStatus(player, "fluidlogistics.hand_pointer.logistics.hover_unloaded_link",
@@ -300,7 +297,7 @@ public class LogisticsSelectionHandler {
 			return;
 		}
 		sendHoverStatus(player, "fluidlogistics.hand_pointer.logistics.hover_network_size",
-			HIGHLIGHT_COLOR_1, networkStatus.loadedLinks());
+			HIGHLIGHT_COLOR_1, status.response.loadedLinks());
 	}
 
 	private static int drawNetworkOutlines(Minecraft mc, UUID networkId, int color, HoverExclusion hoverExclusion) {

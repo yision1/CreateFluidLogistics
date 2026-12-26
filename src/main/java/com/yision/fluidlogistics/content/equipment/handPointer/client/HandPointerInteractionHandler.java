@@ -30,7 +30,6 @@ import com.yision.fluidlogistics.infrastructure.config.Config;
 import net.createmod.catnip.gui.ScreenOpener;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -59,18 +58,16 @@ public class HandPointerInteractionHandler {
 	private static final int STATUS_NEUTRAL_COLOR = 0xA5A5A5;
 	private static final int STATUS_FORCED_ON_COLOR = 0xFF6171;
 
-	private ResourceKey<Level> lastLevel;
+	private Level lastLevel;
+	private Player lastPlayer;
 
 	@SubscribeEvent
 	public void onClientTick(ClientTickEvent.Post event) {
 		Minecraft mc = Minecraft.getInstance();
 		Player player = mc.player;
-		if (player == null) {
-			LogisticsSelectionHandler.clearPendingMembership();
-			lastLevel = null;
-			return;
-		}
 		handleLevelChange(player, mc.level);
+		if (player == null || mc.level == null)
+			return;
 
 		if (!Config.isHandPointerEnabled()) {
 			if (HandPointerModeManager.isInSelectionMode()) {
@@ -103,12 +100,8 @@ public class HandPointerInteractionHandler {
 
 	@SubscribeEvent
 	public void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
-		if (HandPointerModeManager.isInSelectionMode()) {
-			HandPointerModeManager.exitMode(event.getPlayer(), event.getPlayer().level());
-		} else {
-			HandPointerModeManager.clearHoverPreviews();
-		}
-		LogisticsSelectionHandler.clearPendingMembership();
+		HandPointerModeManager.reset(lastPlayer, lastLevel);
+		lastPlayer = null;
 		lastLevel = null;
 	}
 
@@ -599,19 +592,12 @@ public class HandPointerInteractionHandler {
 	}
 
 	private void handleLevelChange(Player player, Level level) {
-		if (level == null) {
-			lastLevel = null;
+		if (lastLevel == level && lastPlayer == player)
 			return;
-		}
-		ResourceKey<Level> currentLevel = level.dimension();
-		if (lastLevel != null && lastLevel != currentLevel) {
-			if (HandPointerModeManager.isInSelectionMode()) {
-				HandPointerModeManager.exitMode(player, level);
-			} else {
-				HandPointerModeManager.clearHoverPreviews();
-			}
-		}
-		lastLevel = currentLevel;
+		if (lastLevel != null && lastPlayer != null)
+			HandPointerModeManager.reset(lastPlayer, lastLevel);
+		lastLevel = level;
+		lastPlayer = player;
 	}
 
 	private static FactoryPanelBlock.PanelSlot getTargetedPanelSlot(BlockPos pos, BlockState state,

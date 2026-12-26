@@ -7,7 +7,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 public class HandPointerModeManager {
-
 	public enum SelectionMode {
 		NONE,
 		ARM,
@@ -164,6 +163,13 @@ public class HandPointerModeManager {
 			mode.clear(player, level);
 		}
 		clearHoverPreviews();
+	}
+
+	static void reset(Player player, Level level) {
+		currentMode = SelectionMode.NONE;
+		for (HandPointerMode mode : MODES.values())
+			mode.clear(player, level);
+		HandPointerWrenchHoverPreviewHandler.clear();
 	}
 
 	public static void clearHoverPreviews() {
