@@ -290,6 +290,7 @@ public class FluidLogistics {
 		new FeatureItem(FeatureToggle.FLUID_PUMP, AllBlocks.FLUID_PUMP),
 		new FeatureItem(FeatureToggle.OSCILLATING_STEAM_ENGINE, AllBlocks.OSCILLATING_STEAM_ENGINE),
 		new FeatureItem(FeatureToggle.INFINITE_FLUID_TANK, AllBlocks.INFINITE_FLUID_TANK),
+		new FeatureItem(FeatureToggle.COPPER_GLASS_CASING, AllBlocks.COPPER_GLASS_CASING),
 		new FeatureItem(FeatureToggle.WATER_CONTAINING_COPPER_CASING, AllBlocks.WATER_CONTAINING_COPPER_CASING),
 		new FeatureItem(FeatureToggle.COPPER_BASIN, AllBlocks.COPPER_BASIN),
 		new FeatureItem(FeatureToggle.COPPER_BASKET, AllBlocks.COPPER_BASKET),

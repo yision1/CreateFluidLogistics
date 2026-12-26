@@ -1,0 +1,6 @@
+{
+	"parent": "minecraft:block/cube_all",
+	"textures": {
+		"all": "fluidlogistics:block/copper_glass_casing/copper_glass_casing"
+	}
+}

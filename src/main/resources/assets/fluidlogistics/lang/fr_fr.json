@@ -2,6 +2,7 @@
   "block.fluidlogistics.copper_basin": "Bassin en cuivre",
   "block.fluidlogistics.copper_basket": "Panier en cuivre",
   "block.fluidlogistics.copper_frogport": "Crapauport en cuivre",
+  "block.fluidlogistics.copper_glass_casing": "Boîtier en cuivre vitré",
   "block.fluidlogistics.copper_schematicannon": "Schémacanon en cuivre",
   "block.fluidlogistics.copper_schematicannon.tooltip.behaviour1": "Ouvre l'_interface_",
   "block.fluidlogistics.copper_schematicannon.tooltip.condition1": "Clic droit",

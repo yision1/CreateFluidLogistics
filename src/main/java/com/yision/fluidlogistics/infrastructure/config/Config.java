@@ -22,6 +22,7 @@ public class Config {
 	private static final boolean OSCILLATING_STEAM_ENGINE_ENABLED_DEFAULT = true;
 	private static final boolean FLUID_PUMP_ENABLED_DEFAULT = true;
 	private static final boolean INFINITE_FLUID_TANK_ENABLED_DEFAULT = true;
+	private static final boolean COPPER_GLASS_CASING_ENABLED_DEFAULT = true;
 	private static final boolean WATER_CONTAINING_COPPER_CASING_ENABLED_DEFAULT = true;
 	private static final boolean COPPER_BASIN_ENABLED_DEFAULT = true;
 	private static final boolean COPPER_BASKET_ENABLED_DEFAULT = true;
@@ -116,6 +117,10 @@ public class Config {
 	public static final ModConfigSpec.BooleanValue INFINITE_FLUID_TANK_ENABLED = BUILDER
 		.translation("block.fluidlogistics.infinite_fluid_tank")
 		.define("infiniteFluidTankEnabled", INFINITE_FLUID_TANK_ENABLED_DEFAULT);
+
+	public static final ModConfigSpec.BooleanValue COPPER_GLASS_CASING_ENABLED = BUILDER
+		.translation("block.fluidlogistics.copper_glass_casing")
+		.define("copperGlassCasingEnabled", COPPER_GLASS_CASING_ENABLED_DEFAULT);
 
 	public static final ModConfigSpec.BooleanValue WATER_CONTAINING_COPPER_CASING_ENABLED = BUILDER
 		.translation("block.fluidlogistics.water_containing_copper_casing")
@@ -276,6 +281,7 @@ public class Config {
 	private static boolean oscillatingSteamEngineEnabled = OSCILLATING_STEAM_ENGINE_ENABLED_DEFAULT;
 	private static boolean fluidPumpEnabled = FLUID_PUMP_ENABLED_DEFAULT;
 	private static boolean infiniteFluidTankEnabled = INFINITE_FLUID_TANK_ENABLED_DEFAULT;
+	private static boolean copperGlassCasingEnabled = COPPER_GLASS_CASING_ENABLED_DEFAULT;
 	private static boolean waterContainingCopperCasingEnabled = WATER_CONTAINING_COPPER_CASING_ENABLED_DEFAULT;
 	private static boolean copperBasinEnabled = COPPER_BASIN_ENABLED_DEFAULT;
 	private static boolean copperBasketEnabled = COPPER_BASKET_ENABLED_DEFAULT;
@@ -349,6 +355,7 @@ public class Config {
 		oscillatingSteamEngineEnabled = serverValue(OSCILLATING_STEAM_ENGINE_ENABLED);
 		fluidPumpEnabled = serverValue(FLUID_PUMP_ENABLED);
 		infiniteFluidTankEnabled = serverValue(INFINITE_FLUID_TANK_ENABLED);
+		copperGlassCasingEnabled = serverValue(COPPER_GLASS_CASING_ENABLED);
 		waterContainingCopperCasingEnabled = serverValue(WATER_CONTAINING_COPPER_CASING_ENABLED);
 		copperBasinEnabled = serverValue(COPPER_BASIN_ENABLED);
 		copperBasketEnabled = serverValue(COPPER_BASKET_ENABLED);
@@ -424,6 +431,10 @@ public class Config {
 
 	public static boolean isInfiniteFluidTankEnabled() {
 		return infiniteFluidTankEnabled;
+	}
+
+	public static boolean isCopperGlassCasingEnabled() {
+		return copperGlassCasingEnabled;
 	}
 
 	public static boolean isWaterContainingCopperCasingEnabled() {

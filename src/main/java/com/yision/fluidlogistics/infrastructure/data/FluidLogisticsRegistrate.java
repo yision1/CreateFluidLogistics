@@ -34,6 +34,7 @@ public final class FluidLogisticsRegistrate extends CreateRegistrate {
 		"fluid_repackager",
 		"copper_frogport",
 		"fluid_factory_gauge",
+		"copper_glass_casing",
 		"water_containing_copper_casing",
 		"potato_server",
 		"fluid_inventory_access_port",

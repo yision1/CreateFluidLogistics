@@ -25,6 +25,8 @@ public final class FeatureToggle {
 	public static final ResourceLocation OSCILLATING_STEAM_ENGINE = FluidLogistics.asResource("oscillating_steam_engine");
 	public static final ResourceLocation FLUID_PUMP = FluidLogistics.asResource("fluid_pump");
 	public static final ResourceLocation INFINITE_FLUID_TANK = FluidLogistics.asResource("infinite_fluid_tank");
+	public static final ResourceLocation COPPER_GLASS_CASING = FluidLogistics
+		.asResource("copper_glass_casing");
 	public static final ResourceLocation WATER_CONTAINING_COPPER_CASING = FluidLogistics
 		.asResource("water_containing_copper_casing");
 	public static final ResourceLocation COPPER_BASKET = FluidLogistics.asResource("copper_basket");
@@ -58,6 +60,7 @@ public final class FeatureToggle {
 		map.put(OSCILLATING_STEAM_ENGINE, Config::isOscillatingSteamEngineEnabled);
 		map.put(FLUID_PUMP, Config::isFluidPumpEnabled);
 		map.put(INFINITE_FLUID_TANK, Config::isInfiniteFluidTankEnabled);
+		map.put(COPPER_GLASS_CASING, Config::isCopperGlassCasingEnabled);
 		map.put(WATER_CONTAINING_COPPER_CASING, Config::isWaterContainingCopperCasingEnabled);
 		map.put(COPPER_BASIN, Config::isCopperBasinEnabled);
 		map.put(COPPER_BASKET, Config::isCopperBasketEnabled);

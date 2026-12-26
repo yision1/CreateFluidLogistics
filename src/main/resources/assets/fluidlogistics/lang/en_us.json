@@ -2,6 +2,7 @@
   "block.fluidlogistics.copper_basin": "Copper Basin",
   "block.fluidlogistics.copper_basket": "Copper Basket",
   "block.fluidlogistics.copper_frogport": "Copper Frogport",
+  "block.fluidlogistics.copper_glass_casing": "Copper Glass Casing",
   "block.fluidlogistics.copper_schematicannon": "Copper Schematicannon",
   "block.fluidlogistics.copper_schematicannon.tooltip.behaviour1": "Opens the _Interface_",
   "block.fluidlogistics.copper_schematicannon.tooltip.condition1": "When R-Clicked",

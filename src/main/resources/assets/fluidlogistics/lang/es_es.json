@@ -2,6 +2,7 @@
   "block.fluidlogistics.copper_basin": "Cuenca de cobre",
   "block.fluidlogistics.copper_basket": "Cesta de cobre",
   "block.fluidlogistics.copper_frogport": "Ranapuerto de cobre",
+  "block.fluidlogistics.copper_glass_casing": "Carcasa de cobre con cristal",
   "block.fluidlogistics.copper_schematicannon": "Esquematicañón de cobre",
   "block.fluidlogistics.copper_schematicannon.tooltip.behaviour1": "Abre la _interfaz_",
   "block.fluidlogistics.copper_schematicannon.tooltip.condition1": "Cuando se hace clic derecho",

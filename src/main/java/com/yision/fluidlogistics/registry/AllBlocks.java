@@ -2,10 +2,12 @@ package com.yision.fluidlogistics.registry;
 
 import static com.simibubi.create.api.behaviour.interaction.MovingInteractionBehaviour.interactionBehaviour;
 import static com.simibubi.create.api.contraption.storage.fluid.MountedFluidStorageType.mountedFluidStorage;
+import static com.simibubi.create.foundation.data.TagGen.axeOrPickaxe;
 import static com.simibubi.create.foundation.data.TagGen.pickaxeOnly;
 import static com.yision.fluidlogistics.FluidLogistics.REGISTRATE;
 
 import com.simibubi.create.AllTags.AllBlockTags;
+import com.simibubi.create.AllTags.AllItemTags;
 import com.simibubi.create.api.behaviour.display.DisplaySource;
 import com.simibubi.create.api.behaviour.interaction.ConductorBlockInteractionBehavior;
 import com.simibubi.create.api.behaviour.movement.MovementBehaviour;
@@ -20,6 +22,8 @@ import com.simibubi.create.foundation.data.SharedProperties;
 import com.tterrag.registrate.providers.ProviderType;
 import com.tterrag.registrate.util.entry.BlockEntry;
 import com.tterrag.registrate.util.nullness.NonNullBiConsumer;
+import com.yision.fluidlogistics.content.decoration.copperGlassCasing.CopperGlassCasingBlock;
+import com.yision.fluidlogistics.content.decoration.copperGlassCasing.CopperGlassCasingModel;
 import com.yision.fluidlogistics.content.equipment.mechanicalFluidGun.MechanicalFluidGunBlock;
 import com.yision.fluidlogistics.content.equipment.mechanicalFluidGun.MechanicalFluidGunGenerator;
 import com.yision.fluidlogistics.content.equipment.mechanicalFluidGun.MechanicalFluidGunItem;
@@ -69,6 +73,7 @@ import com.yision.fluidlogistics.content.schematics.cannon.CopperSchematicannonB
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.level.block.Blocks;
@@ -469,6 +474,31 @@ public class AllBlocks {
 		.item(InfiniteFluidTankItem::new)
 		.properties(p -> p.rarity(Rarity.EPIC))
 		.model((ctx, prov) -> prov.withExistingParent(ctx.getName(), prov.modLoc("block/infinite_fluid_tank/block")))
+		.build()
+		.register();
+
+	public static final BlockEntry<CopperGlassCasingBlock> COPPER_GLASS_CASING = REGISTRATE
+		.block("copper_glass_casing", CopperGlassCasingBlock::new)
+		.initialProperties(SharedProperties::copperMetal)
+		.properties(p -> p.mapColor(MapColor.TERRACOTTA_LIGHT_GRAY)
+			.sound(SoundType.GLASS)
+			.noOcclusion()
+			.isValidSpawn(($1, $2, $3, $4) -> false)
+			.isRedstoneConductor(($1, $2, $3) -> false)
+			.isSuffocating(($1, $2, $3) -> false)
+			.isViewBlocking(($1, $2, $3) -> false))
+		.transform(axeOrPickaxe())
+		.setData(ProviderType.LANG, NonNullBiConsumer.noop())
+		.addLayer(() -> RenderType::cutoutMipped)
+		.blockstate((ctx, prov) -> prov.simpleBlock(ctx.get(),
+			prov.models().getExistingFile(prov.modLoc("block/copper_glass_casing/block"))))
+		.onRegister(CreateRegistrate.blockModel(() -> CopperGlassCasingModel::new))
+		.tag(AllBlockTags.CASING.tag, BlockTags.IMPERMEABLE)
+		.loot((loot, block) -> loot.dropSelf(block))
+		.item()
+		.tag(AllItemTags.CASING.tag)
+		.model((ctx, prov) -> prov.cubeAll(ctx.getName(),
+			prov.modLoc("block/copper_glass_casing/copper_glass_casing")))
 		.build()
 		.register();
 
