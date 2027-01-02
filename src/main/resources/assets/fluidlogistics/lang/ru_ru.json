@@ -351,7 +351,7 @@
   "item.fluidlogistics.package_list_filter.tooltip.behaviour1": "Открывает _интерфейс конфигурации_.",
   "item.fluidlogistics.phantom_chain": "Фантомная цепь",
   "item.fluidlogistics.phantom_chain.tooltip.summary": "При _подключении_ Цепных конвейеров их цепи видны только тогда, когда ты _держишь_ Фантомную цепь в руке",
-  "itemGroup.fluidlogistics.fluidlogistics_tab": "Create: Fluid Logistics",
+  "itemGroup.fluidlogistics.fluidlogistics_tab": "Разработчик: Fluid Logistics",
   "logistically_linked.protected": "Логистическая сеть защищена",
   "recipe.heat_requirement.cooling": "Заморожено",
   "resourcepack.fluidlogistics.cu_again_for_fluidlogistics": "Старые медные текстуры для Fluid Logistics"
